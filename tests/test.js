@@ -1,0 +1,157 @@
+const W = require('../js/warp.js');
+const EXP = require('./expected.json');
+let n = 0; const fails = [];
+function check(name, got, exp, tol = 1e-9) {
+  n++;
+  const ok = got === exp || (typeof got === 'number' && typeof exp === 'number' && Math.abs(got - exp) <= tol * Math.max(Math.abs(exp), 1e-12));
+  if (!ok) fails.push(`${name}: 計算 ${got} / 期待 ${exp}`);
+}
+const truthy = (name, v) => check(name, !!v, true);
+let maxRel = 0;
+function rel(name, got, exp, tol) {
+  const r = Math.abs(got - exp) / Math.max(Math.abs(exp), 1e-12);
+  if (Math.abs(exp) > 1e-9) maxRel = Math.max(maxRel, r);
+  check(name, got, exp, tol);
+}
+
+// 1. TDS（3M GT7100 Series Technical Data Sheet, 2025年12月版）の表。PDF から写した値
+const TDS = {
+  ids: ['GT7102', 'GT7104', 'GT7106', 'GT7108', 'GT7110', 'GT7112', 'GT7116', 'GT7120', 'GT7125', 'GT7130', 'GT7135', 'GT7140'],
+  thick: [0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.6, 2.0, 2.5, 3.0, 3.5, 4.0],
+  peel: {
+    paint: {
+      immediate: [6.9, 8.5, 9.4, 10.2, 10.8, 11.4, 12.4, 12.7, 13.4, 13.8, 14.8, 15.3],
+      normal: [8.2, 11.0, 11.5, 12.6, 13.7, 14.9, 16.1, 17.4, 19.2, 21.2, 23.5, 25.3],
+      high: [5.2, 6.1, 7.0, 7.5, 7.7, 8.1, 8.4, 8.6, 9.0, 9.4, 9.4, 9.6],
+      aging: [12.7, 14.2, 15.8, 17.4, 18.2, 19.7, 22.2, 24.5, 26.8, 29.6, 31.4, 32.1],
+      water: [9.9, 12.1, 13.5, 15.3, 15.9, 16.5, 19.3, 21.2, 23.5, 25.7, 27.2, 28.9]
+    },
+    pvc: {
+      immediate: [10.5, 12.0, 13.0, 14.2, 15.5, 16.9, 19.2, 20.9, 23.5, 24.3, 24.6, 25.8],
+      normal: [11.8, 12.8, 13.8, 14.7, 16.0, 17.0, 19.2, 21.0, 23.3, 24.5, 25.1, 25.9],
+      high: [5.5, 6.2, 7.2, 8.1, 8.3, 8.5, 9.3, 9.5, 9.7, 10.2, 10.5, 10.5],
+      aging: [4.0, 8.0, 10.9, 13.4, 15.0, 16.2, 18.6, 20.5, 23.2, 26.0, 29.0, 31.1],
+      water: [9.1, 10.8, 12.5, 14.0, 15.0, 16.2, 18.6, 20.3, 22.1, 24.8, 27.0, 28.7]
+    }
+  },
+  shear: {
+    immediate: [0.84, 0.75, 0.73, 0.70, 0.66, 0.61, 0.56, 0.52, 0.48, 0.47, 0.45, 0.45],
+    normal: [0.86, 0.79, 0.75, 0.71, 0.65, 0.61, 0.56, 0.52, 0.49, 0.47, 0.45, 0.45],
+    high: [0.28, 0.24, 0.23, 0.22, 0.21, 0.20, 0.19, 0.18, 0.17, 0.16, 0.15, 0.15],
+    water: [0.84, 0.75, 0.71, 0.67, 0.63, 0.58, 0.53, 0.49, 0.47, 0.46, 0.44, 0.42],
+    gasoline: [0.83, 0.75, 0.72, 0.69, 0.63, 0.60, 0.52, 0.48, 0.47, 0.45, 0.44, 0.44],
+    wax: [0.75, 0.69, 0.64, 0.61, 0.58, 0.53, 0.47, 0.43, 0.40, 0.40, 0.39, 0.38]
+  }
+};
+let tdsN = 0;
+check('品番の数', W.TAPES.length, 12);
+TDS.ids.forEach((id, i) => {
+  const t = W.TAPES.find(x => x.id === id);
+  truthy(`${id} がある`, t);
+  if (!t) return;
+  check(`${id} 厚さ`, t.h, TDS.thick[i]); tdsN++;
+  for (const s of ['paint', 'pvc']) for (const c of Object.keys(TDS.peel[s])) { check(`${id} 剥離 ${s} ${c}`, t.peel[s][c], TDS.peel[s][c][i]); tdsN++; }
+  for (const c of Object.keys(TDS.shear)) { check(`${id} せん断 ${c}`, t.shear[c], TDS.shear[c][i]); tdsN++; }
+});
+
+// 2. 曲げ剛性 EI = E·B·t³ / (12(1−ν²))
+check('曲げ剛性', W.flexural(2400, 0.37, 30, 2), 2400 * 30 * 8 / 12 / (1 - 0.37 ** 2));
+
+// 3. 独立した実装（tests/make_expected.py：scipy の solve_bvp で 2 本の梁を別々に解いた値）との照合
+for (const c of EXP.two) {
+  const r = W.springback({ EIA: c.EIA, EIB: c.EIB, k: c.k, L: c.L, kappa0: c.kA + c.kB });
+  c.x.forEach((x, i) => rel(`${c.name} βL=${c.betaL.toFixed(1)} u(${x})`, r.u(x), c.u[i], 1e-4));
+  rel(`${c.name} 端の伸び`, r.uEnd, c.u[c.u.length - 1], 1e-4);
+}
+for (const c of EXP.rigid) {
+  const r = W.springback({ EIA: c.EIA, EIB: Infinity, k: c.k, L: c.L, kappa0: c.kappa });
+  c.x.forEach((x, i) => rel(`${c.name} u(${x})`, r.u(x), c.u[i], 1e-4));
+}
+
+// 4. 半無限梁の閉じた式（Hetényi「Beams on Elastic Foundation」：端にモーメント M0 を受ける半無限梁の端のたわみ 2M0β²/k）。M0 = EI·κ0 で u_end = κ0 / (2β²)
+for (const [EI, k, L] of [[50000, 15, 400], [2e6, 5, 3000], [800, 30, 200]]) {
+  const kappa0 = 1e-4;
+  const r = W.springback({ EIA: EI, EIB: Infinity, k, L, kappa0 });
+  const beta = (k / EI / 4) ** 0.25;
+  truthy(`βL=${(beta * L).toFixed(0)} が十分大きい`, beta * L > 20);
+  check(`半無限梁 βL=${(beta * L).toFixed(0)} 端の伸び`, r.uEnd, kappa0 / (2 * beta * beta), 1e-6);
+  check(`半無限梁 βL=${(beta * L).toFixed(0)} β`, r.beta, beta, 1e-12);
+}
+{
+  const r = W.springback({ EIA: 1e5, EIB: 1e5, k: 200, L: 5000, kappa0: 1e-4 });
+  truthy('とても長くても有限の値', Number.isFinite(r.uEnd) && Number.isFinite(r.u(0)));
+}
+
+// 5. 反り 0 なら伸び 0。両方とも剛体なら計算できない
+check('反り 0 の端の伸び', W.springback({ EIA: 5e4, EIB: 5e4, k: 15, L: 150, kappa0: 0 }).uEnd, 0);
+truthy('両方とも剛体はエラー', W.springback({ EIA: Infinity, EIB: Infinity, k: 15, L: 150, kappa0: 1e-4 }).error);
+
+// 6. 隙間：片持ち梁に等分布荷重 q を掛けたときの先端のたわみ qa⁴/(8EI)（機械工学便覧）とテープの圧縮 p·h/E の和
+{
+  const p = 0.1, b = 12, L = 150, EIA = 5e4, EIB = 2e5, h = 0.8, Et = 1.0;
+  const q = p * b, a = L / 2;
+  check('閉じられる量', W.gapClosure({ p, b, L, EIA, EIB, h, Et }), q * a ** 4 / (8 * EIA) + q * a ** 4 / (8 * EIB) + p * h / Et, 1e-12);
+  check('剛体どうしはテープの圧縮だけ', W.gapClosure({ p, b, L, EIA: Infinity, EIB: Infinity, h, Et }), p * h / Et, 1e-12);
+}
+
+// 7. 全体の解析
+const base = W.EXAMPLE;
+{
+  const r = W.analyze(base);
+  truthy('例は解析できる', !r.error);
+  const c = EXP.two[0];
+  rel('例の端の伸び（scipy と照合）', r.uEnd, c.u[c.u.length - 1], 1e-4);
+  check('例の端の応力 = E/h × 伸び', r.sigma, 1.0 / 0.8 * r.uEnd, 1e-12);
+  check('例のひずみ', r.eps, r.uEnd / 0.8, 1e-12);
+  check('例の剥離エネルギー', r.G, 0.5 * (1.0 / 0.8) * r.uEnd ** 2, 1e-12);
+  check('剥離強さは高温・低い方（塗装 7.5、PVC 8.1）', r.peel, 7.5);
+  check('剥離に要るエネルギー G_c = 2P', r.Gc, 2 * 7.5 / 10, 1e-12);
+  check('応力の上限（比例）', r.limits.sigma, 0.5 * 0.0017 / r.sigma, 1e-9);
+  check('剥離エネルギーの上限（2 乗に比例）', r.limits.G, 0.5 * Math.sqrt((r.Gc / 2) / r.G), 1e-9);
+  check('隙間の上限', r.limits.gap, r.closure, 1e-12);
+  check('ひずみ未入力なら上限なし', r.limits.eps, null);
+  check('上限 S は最小', r.S, Math.min(r.limits.sigma, r.limits.G, r.limits.gap), 1e-12);
+  check('例は ✕', r.ok, false);
+  check('応力で ✕', r.checks.sigma.ok, false);
+  check('剥離エネルギーは ○', r.checks.G.ok, true);
+  const same = W.analyze({ ...base, A: { ...base.A }, B: { ...base.B } }).same;
+  check('同じ向きは反りの差で計算', same.sigma / r.sigma, 0.1 / 0.5, 1e-9);
+}
+{
+  const r = W.analyze({ ...base, A: { ...base.A, d: 0.03 }, B: { ...base.B, d: 0.02 } });
+  check('反りが小さければ ○', r.ok, true);
+  check('上限は反りによらない', r.S, W.analyze(base).S, 1e-9);
+}
+{
+  const r = W.analyze({ ...base, A: { ...base.A, d: 0 }, B: { ...base.B, d: 0 } });
+  truthy('反り 0 でも上限が出る', !r.error && r.S > 0 && Number.isFinite(r.S));
+  check('反り 0 は ○', r.ok, true);
+}
+{
+  const r = W.analyze({ ...base, epsAllow: 0.5 });
+  check('許容ひずみを入れると上限に入る', r.limits.eps, 0.5 * (0.005) / r.eps, 1e-9);
+}
+{
+  const r = W.analyze({ ...base, press: 'platen' });
+  check('平板で挟むと隙間は判定しない', r.limits.gap, null);
+}
+{
+  const r = W.analyze({ ...base, B: { ...base.B, mat: 'rigid' } });
+  truthy('相手が剛体でも解析できる', !r.error);
+  const c = EXP.rigid[0];
+  rel('相手が剛体の端の伸び（scipy と照合）', r.uEnd, c.u[c.u.length - 1], 1e-4);
+}
+check('両方とも剛体はエラー', !!W.analyze({ ...base, A: { ...base.A, mat: 'rigid' }, B: { ...base.B, mat: 'rigid' } }).error, true);
+for (const [k, v] of [['L', 0], ['b', -1], ['Et', 'abc'], ['L', '']]) {
+  const r = W.analyze({ ...base, [k]: v });
+  truthy(`不正な入力 ${k}=${JSON.stringify(v)} はエラー`, r.error && r.bad && r.bad.includes(k));
+}
+truthy('テープ幅が板幅より広いとエラー', W.analyze({ ...base, b: 40 }).error);
+truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));
+
+if (fails.length) {
+  console.log(fails.join('\n'));
+  console.log(`\n${fails.length} / ${n} 件が不一致`);
+  process.exit(1);
+}
+console.log(`${n} 件すべて一致（TDS の値 ${tdsN} 件、scipy との最大の相対差 ${maxRel.toExponential(1)}）`);

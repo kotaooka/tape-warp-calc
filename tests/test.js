@@ -95,6 +95,23 @@ for (const [EIA, EIB, k, L] of [[5e4, 8e4, 15, 150], [800, Infinity, 2, 60], [3e
   check('βa が大きいとき 反った端の伸び', r.uEnd, kap / (2 * beta * beta), 1e-6);
   check('βa が大きいとき 反っていない端は伸び 0', Math.abs(r.u(-L / 2)) < 1e-12 * r.uEnd, true);
 }
+// とても長い L でも、引張の範囲を見落とさない（半無限梁の閉じた式と照合）
+{
+  const EI = 5e4, k = 15, kap = 1e-4, beta = (k / EI / 4) ** 0.25;
+  const zl = Math.PI / (4 * beta), zi = kap / (2 * beta ** 3) * Math.exp(-Math.PI / 4) * Math.SQRT1_2;
+  const bw = W.springback({ EIA: EI, EIB: Infinity, k, L: 1e6, kappa0: kap });
+  check('L = 1e6 の弓なり 引張域の長さ', bw.tensionLen, zl, 1e-6);
+  check('L = 1e6 の弓なり 伸びの積分', bw.tensionInt, zi, 1e-5);
+  const cu = W.springbackCurl({ EIA: EI, EIB: Infinity, k, L: 1e5, a: 1000, kappa: kap });
+  check('L = 1e5 の片端 引張域の長さ', cu.tensionLen, zl, 1e-6);
+  check('L = 1e5 の片端 伸びの積分', cu.tensionInt, zi, 1e-5);
+}
+// 片端の形でも、全長でいちばん大きい伸びは反った端（判定に使う値）
+for (const [L, f, k] of [[150, 0.05, 15], [150, 0.27, 15], [150, 0.93, 15], [60, 0.5, 0.5], [600, 0.1, 50], [20, 1, 0.5], [150, 0.6, 500]]) {
+  const r = W.springbackCurl({ EIA: 5e4, EIB: 8e4, k, L, a: f * L, kappa: 1 });
+  let m = -Infinity; for (let i = 0; i <= 4000; i++) m = Math.max(m, r.u(-L / 2 + L * i / 4000));
+  truthy(`片端 L=${L} a/L=${f} 全長の最大は反った端`, m <= r.uEnd * (1 + 1e-9));
+}
 // 片端の形でも、引張と圧縮の合計はつり合う
 for (const [EIA, EIB, k, L, a] of [[5e4, 8e4, 15, 150, 30], [800, Infinity, 2, 60, 50], [3e5, 3e5, 40, 1000, 100]]) {
   const r = W.springbackCurl({ EIA, EIB, k, L, a, kappa: 1e-4 });
@@ -224,7 +241,7 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   check('片端の端の伸び（κ = 2δ/a²、δ = δA + δB）', r.uEnd, u1.uEnd, 1e-12);
   check('片端の上限は反りによらない', W.analyze({ ...inp, A: { ...base.A, d: 0.01 } }).S, r.S, 1e-9);
   truthy('片端では中央に隙間ができる向きを出さない', r.center === null);
-  for (const a of [0, -5, 151, 'x', '']) truthy(`片端の a=${JSON.stringify(a)} はエラー`, (W.analyze({ ...base, shape: 'end', a }).bad || []).includes('a'));
+  for (const a of [0, -5, 151, 'x', '', 0.005, 1e-7]) truthy(`片端の a=${JSON.stringify(a)} はエラー`, (W.analyze({ ...base, shape: 'end', a }).bad || []).includes('a'));
   truthy('弓なりでは a を見ない', !W.analyze({ ...base, shape: 'bow', a: '' }).error);
   truthy('表に無い形はエラー', (W.analyze({ ...base, shape: 'zigzag' }).bad || []).includes('shape'));
 }

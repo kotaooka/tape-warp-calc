@@ -102,7 +102,7 @@
   const FIELD_OF = k => k.replace('.', '_');
   const SOFT = 4;
   const BAD_TEXT = {
-    tape: '品番', cond: '試験条件', a: '反っている長さ（0より大きくL以下）', shape: '反りの形', Et: 'フォームの弾性率', L: '貼る長さ', b: 'テープ幅（板幅以下の正の値）', p: '圧着圧力', sf: '剥離の安全率（1以上）',
+    tape: '品番', cond: '試験条件', a: '反っている長さ（0.01mm以上でL以下）', shape: '反りの形', Et: 'フォームの弾性率', L: '貼る長さ', b: 'テープ幅（板幅以下の正の値）', p: '圧着圧力', sf: '剥離の安全率（1以上）',
     sigmaAllow: '許容応力', epsAllow: '許容ひずみ', 'A.t': '部品Aの板厚', 'A.B': '部品Aの板幅', 'A.d': '部品Aの反り（0以上）', 'A.E': '部品Aの弾性率', 'A.nu': '部品Aのポアソン比（0以上0.5未満）',
     'B.t': '部品Bの板厚', 'B.B': '部品Bの板幅', 'B.d': '部品Bの反り（0以上）', 'B.E': '部品Bの弾性率', 'B.nu': '部品Bのポアソン比（0以上0.5未満）', 'A.mat': '部品Aの材質', 'B.mat': '部品Bの材質'
   };
@@ -204,7 +204,8 @@
     const n = D.length - 1;
     if (pre > 0.03) {
       g += `<line x1="${X[n] + 8}" y1="${yA[n]}" x2="${X[n] + 8}" y2="${tTop[n]}" stroke="var(--ink)" stroke-width="1"/><line x1="${X[n] + 4}" y1="${yA[n]}" x2="${X[n] + 12}" y2="${yA[n]}" stroke="var(--ink)"/><line x1="${X[n] + 4}" y1="${tTop[n]}" x2="${X[n] + 12}" y2="${tTop[n]}" stroke="var(--ink)"/>`;
-      g += `<text x="${X[n] - 4}" y="${(yA[n] + tTop[n]) / 2 + 4}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="var(--ink)">隙間 ${esc(sig(res.dsum * pre))} mm</text>`;
+      const ly = res.shape === 'end' ? Math.min(yA[n] - tA - 8, H - 30) : (yA[n] + tTop[n]) / 2 + 4;
+      g += `<text x="${X[n] - 4}" y="${ly}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="var(--ink)">隙間 ${esc(sig(res.dsum * pre))} mm</text>`;
     }
     if (t > 0.03 && t <= 1) {
       g += `<text x="${Wd / 2}" y="20" text-anchor="middle" font-family="BIZ UDPGothic" font-size="12" fill="var(--accent)">${res.platen ? '平板で挟んで圧着' : `圧着 ${esc(plain(res.p))} kPa`}</text>`;
@@ -276,10 +277,11 @@
     g += `<polyline fill="none" stroke="var(--s1)" stroke-width="2" points="${D.map(d => `${sx(d.x).toFixed(1)},${sy(d.u).toFixed(1)}`).join(' ')}"/>`;
     el.innerHTML = g + '</svg>';
     $('epsLegend').hidden = ue === null;
-    $('distNote').textContent = res.betaL >= SOFT
-      ? `${res.shape === 'end' ? '反った' : ''}端から約${sig(Math.PI / (2 * res.beta), 2)}mm（π/(2β)）の範囲に引張が集まり、その内側は少し圧縮になります。中ほどはほとんど伸びません。`
-      : 'テープが板に比べて柔らかいので、テープ全体が伸び縮みします。';
-    if (res.shape === 'end' && res.betaL >= SOFT) $('distNote').textContent += '反りの始まり（平らな部分との境目）の近くにも小さな引張の山ができますが、端の値は超えません。';
+    $('distNote').textContent = res.shape === 'end'
+      ? `反った端から約${sig(res.tensionLen, 2)}mmの範囲に引張が集まります。反りの始まりの近くや、aがLに近いときやテープが柔らかいときは反っていない側の端にも引張が出ますが、いちばん大きいのは反った端の値（判定に使う値）です。`
+      : res.betaL >= SOFT
+        ? `端から約${sig(res.tensionLen, 2)}mmの範囲に引張が集まり、その内側は少し圧縮になります。中ほどはほとんど伸びません。`
+        : 'テープが板に比べて柔らかいので、テープ全体が伸び縮みします。';
   }
 
   function stopPlay() { if (raf) { cancelAnimationFrame(raf); raf = 0; $('play').textContent = '貼る流れを動かす'; } }

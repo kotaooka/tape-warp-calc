@@ -10,6 +10,8 @@
     allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2
   };
 
+  const A_MIN = 0.01;
+
   function flexural(E, nu, B, t) {
     if (E === Infinity) return Infinity;
     return E * B * t ** 3 / (12 * (1 - nu * nu));
@@ -36,26 +38,21 @@
     let a = h * Math.max(0, best - 1) / M, c2 = h * Math.min(M, best + 1) / M;
     for (let i = 0; i < 80; i++) { const m1 = a + (c2 - a) / 3, m2 = c2 - (c2 - a) / 3; if (u(m1) < u(m2)) c2 = m2; else a = m1; }
     lo = (a + c2) / 2;
-    let z = 0;
-    if (u(h) > 0) {
-      let prev = h;
-      for (let i = M - 1; i >= 0; i--) { const x = h * i / M; if (u(x) <= 0) { let p = x, q = prev; for (let j = 0; j < 80; j++) { const m = (p + q) / 2; if (u(m) <= 0) p = m; else q = m; } z = (p + q) / 2; break; } prev = x; }
-    }
-    const n = 2000, dz = (h - z) / n;
-    let integ = u(z) + u(h);
-    for (let i = 1; i < n; i++) integ += (i % 2 ? 4 : 2) * u(z + i * dz);
-    integ *= dz / 3;
-    return { beta, uEnd: u(h), u, uMin: Math.min(bu, u(lo)), xMin: lo, tensionLen: h - z, tensionInt: u(h) > 0 ? integ : 0 };
+    return { beta, uEnd: u(h), u, uMin: Math.min(bu, u(lo)), xMin: lo, ...tension(u, h, 0, beta) };
   }
 
-  function tension(u, xEnd, xFar) {
-    const M = 4000, span = xEnd - xFar;
+  function tension(u, xEnd, xFar, beta) {
+    const M = 4000, full = xEnd - xFar;
     if (!(u(xEnd) > 0)) return { tensionLen: 0, tensionInt: 0 };
-    let z = xFar, prev = xEnd;
-    for (let i = 1; i <= M; i++) {
-      const x = xEnd - span * i / M;
-      if (u(x) <= 0) { let p = x, q = prev; for (let j = 0; j < 80; j++) { const m = (p + q) / 2; if (u(m) <= 0) p = m; else q = m; } z = (p + q) / 2; break; }
-      prev = x;
+    let z = xFar, found = false;
+    for (const span of [Math.min(full, 8 / beta), full]) {
+      let prev = xEnd;
+      for (let i = 1; i <= M && !found; i++) {
+        const x = xEnd - span * i / M;
+        if (u(x) <= 0) { let p = x, q = prev; for (let j = 0; j < 80; j++) { const m = (p + q) / 2; if (u(m) <= 0) p = m; else q = m; } z = (p + q) / 2; found = true; }
+        prev = x;
+      }
+      if (found || span === full) break;
     }
     const n = 2000, dz = (xEnd - z) / n;
     let integ = u(z) + u(xEnd);
@@ -111,7 +108,7 @@
     if (!(compliance > 0)) return { error: '2枚とも剛体では、板が平らに押し付けられないので計算できません。' };
     const beta = (k * compliance / 4) ** 0.25, h = L / 2;
     const u = a >= L ? piecewise(beta, [-h, h], [kappa]) : piecewise(beta, [-h, h - a, h], [0, kappa]);
-    return { beta, uEnd: u(h), u, ...tension(u, h, -h) };
+    return { beta, uEnd: u(h), u, ...tension(u, h, -h, beta) };
   }
 
   function gapClosure({ p, b, L, arm, EIA, EIB, h, Et }) {
@@ -153,7 +150,7 @@
     const shape = inp.shape === undefined || inp.shape === null || inp.shape === '' ? 'bow' : inp.shape;
     if (!['bow', 'end'].includes(shape)) bad.push('shape');
     const a = shape === 'end' ? num(inp.a) : null;
-    if (shape === 'end' && !(a > 0 && (!(L > 0) || a <= L * (1 + 1e-12)))) bad.push('a');
+    if (shape === 'end' && !(a >= A_MIN && (!(L > 0) || a <= L * (1 + 1e-12)))) bad.push('a');
     if (!platen && !(p > 0)) bad.push('p');
     if (!(sf >= 1)) bad.push('sf');
     const allowRow = ALLOW.find(a => a.id === inp.allow) || ALLOW[0];
@@ -205,8 +202,9 @@
     const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf * (1 + 1e-12) && (platen || ddiff <= closure * (1 + 1e-12)) };
 
     const N = 121;
-    const dist = Array.from({ length: N }, (_, i) => {
-      const x = -L / 2 + L * i / (N - 1);
+    const xs = Array.from({ length: N }, (_, i) => -L / 2 + L * i / (N - 1));
+    if (shape === 'end') { const a2 = Math.min(a, L); for (let i = 1; i < 80; i++) xs.push(L / 2 - a2 + a2 * i / 80); xs.sort((p, q) => p - q); }
+    const dist = xs.filter((x, i) => i === 0 || x - xs[i - 1] > 1e-9 * L).map(x => {
       const u = unit.u(x) * dsum;
       return { x, u, sigma: ks * u };
     });

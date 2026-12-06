@@ -53,9 +53,9 @@ python tests/make_expected.py
 ## コードの根拠（規格・資料）
 
 - 品番・厚さ・剥離・せん断：3M Acrylic Foam Tape GT7100 Series Technical Data Sheet（2025 年 12 月版）p.1〜3
-- 静荷重 57 cm²/kg（1.7 kPa）・動荷重 85 kPa：3M VHB Tape 4941・5925 の TDS「Design Considerations」
-- 圧着圧力 100 kPa：3M VHB Tape Design Guide p.19、5925 の TDS p.3
-- 剛体どうしは 1.1 mm 以上：4941・5925 の TDS
+- 静荷重 57 cm²/kg（1.7 kPa）・動荷重 12 lb/in²（85 kPa）：3M VHB Tape 4941 の TDS（2022 年 10 月版）p.4
+- 圧着圧力 15 psi（100 kPa）：同 p.3。硬い面どうしではその 2〜3 倍の力が要ることがあると書かれている
+- 硬い材料どうしは 45 mil（1.1 mm）以上：同 p.4（平面度が普通の硬い材料を貼るとき）
 - フォームの弾性率の目安：3M「VHB Tapes Technical Data」2011 p.7（4941 系 G = 0.3 MPa）、Salmon ほか 2013 PSTC Table 1（G23F の Prony 級数）、Hennage 2004 Fig. 4.3-1
 - 弾性床上の梁：M. Hetényi「Beams on Elastic Foundation」（半無限梁の端のモーメント）
 - 隙間の閉じられる量：等分布荷重を受ける片持ち梁の先端のたわみ qa⁴/(8EI)（材料力学の教科書の公式）に、テープの圧縮 p·h/E を足したもの

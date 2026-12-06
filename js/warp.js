@@ -3,7 +3,7 @@
   const { TAPES, MATERIALS, ALLOW, CONDITIONS } = DATA;
 
   const EXAMPLE = {
-    tape: 'GT7108', cond: 'high', sub: 'min', Et: 1.0,
+    tape: 'GT7108', cond: 'high', sub: 'min', Et: 0.4,
     L: 150, b: 12, press: 'roller', p: 100, shape: 'bow', a: 40,
     A: { mat: 'PC', E: 2400, nu: 0.37, t: 2, B: 30, d: 0.3 },
     B: { mat: 'ABS', E: 2300, nu: 0.35, t: 3, B: 30, d: 0.2 },

@@ -65,6 +65,8 @@ with sync_playwright() as p:
     pg.evaluate("window.scrollTo(0, 0)")
     pg.click('#phase button[data-v="0"]'); pg.wait_for_timeout(200)
     pg.locator('#side').locator('xpath=..').screenshot(path=str(OUT / 'before.png'))
+    pg.click('#shape button[data-v="end"]'); pg.click('#phase button[data-v="2"]'); pg.wait_for_timeout(200)
+    pg.locator('#side').locator('xpath=..').screenshot(path=str(OUT / 'end.png'))
     m = open_page(b, viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, color_scheme='dark')
     m.screenshot(path=str(OUT / 'mobile.png'))
     b.close()

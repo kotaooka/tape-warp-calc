@@ -68,6 +68,42 @@ for (const c of EXP.rigid) {
   c.x.forEach((x, i) => rel(`${c.name} u(${x})`, r.u(x), c.u[i], 1e-4));
 }
 
+// 3b. 片端だけ反った形（tests/make_expected.py：scipy の solve_ivp で左端から積分する射撃法で、区間ごとの曲率を与えて解いた値）
+for (const c of EXP.curl) {
+  const EIB = c.EIB === null ? Infinity : c.EIB;
+  const r = W.springbackCurl({ EIA: c.EIA, EIB, k: c.k, L: c.L, a: c.a, kappa: c.kappa });
+  const big = Math.max(...c.u.map(Math.abs));
+  c.x.forEach((x, i) => {
+    n++;
+    const d = Math.abs(r.u(x) - c.u[i]);
+    if (Math.abs(c.u[i]) > 0.05 * big) maxRel = Math.max(maxRel, d / Math.abs(c.u[i]));
+    if (!(d <= 1e-4 * big)) fails.push(`${c.name} u(${x}): 計算 ${r.u(x)} / 期待 ${c.u[i]}`);
+  });
+  rel(`${c.name} βa=${c.betaA.toFixed(1)} 反った端の伸び`, r.uEnd, c.u[c.u.length - 1], 1e-4);
+}
+// a = L は全長で一様な曲率なので、弓なりの閉じた解（同じ κ0）と一致する
+for (const [EIA, EIB, k, L] of [[5e4, 8e4, 15, 150], [800, Infinity, 2, 60], [3e5, 3e5, 40, 400]]) {
+  const kap = 2e-4, c = W.springbackCurl({ EIA, EIB, k, L, a: L, kappa: kap }), b = W.springback({ EIA, EIB, k, L, kappa0: kap });
+  [-L / 2, -L / 5, 0, L / 3, L / 2].forEach(x => check(`a = L は弓なりと同じ L=${L} u(${x.toFixed(1)})`, c.u(x), b.u(x), 1e-9 * Math.max(1, Math.abs(b.uEnd / (b.u(x) || 1e-300)))));
+}
+// βa が大きいと、反った端は半無限梁と同じ κ/(2β²)
+{
+  const EI = 5e4, k = 15, L = 3000, a = 1000, kap = 1e-4;
+  const r = W.springbackCurl({ EIA: EI, EIB: Infinity, k, L, a, kappa: kap });
+  const beta = (k / EI / 4) ** 0.25;
+  truthy('βa が十分大きい', beta * a > 20);
+  check('βa が大きいとき 反った端の伸び', r.uEnd, kap / (2 * beta * beta), 1e-6);
+  check('βa が大きいとき 反っていない端は伸び 0', Math.abs(r.u(-L / 2)) < 1e-12 * r.uEnd, true);
+}
+// 片端の形でも、引張と圧縮の合計はつり合う
+for (const [EIA, EIB, k, L, a] of [[5e4, 8e4, 15, 150, 30], [800, Infinity, 2, 60, 50], [3e5, 3e5, 40, 1000, 100]]) {
+  const r = W.springbackCurl({ EIA, EIB, k, L, a, kappa: 1e-4 });
+  const N = 200000; let tot = 0, abs = 0;
+  for (let i = 0; i <= N; i++) { const x = -L / 2 + L * i / N, w = (i === 0 || i === N) ? 0.5 : 1; tot += w * r.u(x); abs += w * Math.abs(r.u(x)); }
+  truthy(`片端 引張と圧縮がつり合う a=${a}`, Math.abs(tot) / abs < 1e-6);
+  truthy(`片端 引張域は反った端から a=${a}`, r.tensionInt > 0 && r.tensionLen > 0 && r.tensionLen < L);
+}
+
 // 4. 半無限梁の閉じた式（Hetényi「Beams on Elastic Foundation」：端にモーメント M0 を受ける半無限梁の端のたわみ 2M0β²/k）。M0 = EI·κ0 で u_end = κ0 / (2β²)
 for (const [EI, k, L] of [[50000, 15, 400], [2e6, 5, 3000], [800, 30, 200]]) {
   const kappa0 = 1e-4;
@@ -177,6 +213,20 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   check('片端の引張の合計 = k_s·b·(伸びの積分)', r.force, r.ks * r.b * r.tensionInt, 1e-12);
   check('端の線荷重 = 端の応力 × b', r.lineLoad, r.sigma * r.b, 1e-12);
   check('上限 S のときの片端の引張は反りの合計に比例', r.forceAtS, r.force * r.S / r.dsum, 1e-12);
+}
+{
+  const inp = { ...base, shape: 'end', a: 40 };
+  const r = W.analyze(inp);
+  truthy('片端の形で計算できる', !r.error && r.shape === 'end');
+  const EIA = W.flexural(2400, 0.37, 30, 2), EIB = W.flexural(2300, 0.35, 30, 3);
+  check('片端の隙間の閉じられる量 = p·b·a⁴/8·Σ1/EI + p·h/E', r.closure, 0.1 * 12 * 40 ** 4 / 8 * (1 / EIA + 1 / EIB) + 0.1 * 0.8 / 1.0, 1e-12);
+  const u1 = W.springbackCurl({ EIA, EIB, k: 1.0 / 0.8 * 12, L: 150, a: 40, kappa: 2 * 0.5 / 40 ** 2 });
+  check('片端の端の伸び（κ = 2δ/a²、δ = δA + δB）', r.uEnd, u1.uEnd, 1e-12);
+  check('片端の上限は反りによらない', W.analyze({ ...inp, A: { ...base.A, d: 0.01 } }).S, r.S, 1e-9);
+  truthy('片端では中央に隙間ができる向きを出さない', r.center === null);
+  for (const a of [0, -5, 151, 'x', '']) truthy(`片端の a=${JSON.stringify(a)} はエラー`, (W.analyze({ ...base, shape: 'end', a }).bad || []).includes('a'));
+  truthy('弓なりでは a を見ない', !W.analyze({ ...base, shape: 'bow', a: '' }).error);
+  truthy('表に無い形はエラー', (W.analyze({ ...base, shape: 'zigzag' }).bad || []).includes('shape'));
 }
 truthy('PA6 は BASF Ultramid B3S の吸湿後の値 1200 MPa（Produkt Information 09/2016 p.2）', W.MATERIALS.find(m => m.id === 'PA6' && m.E === 1200));
 truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));

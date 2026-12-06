@@ -4,7 +4,7 @@
 
   const EXAMPLE = {
     tape: 'GT7108', cond: 'high', sub: 'min', Et: 1.0,
-    L: 150, b: 12, press: 'roller', p: 100,
+    L: 150, b: 12, press: 'roller', p: 100, shape: 'bow', a: 40,
     A: { mat: 'PC', E: 2400, nu: 0.37, t: 2, B: 30, d: 0.3 },
     B: { mat: 'ABS', E: 2300, nu: 0.35, t: 3, B: 30, d: 0.2 },
     allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2
@@ -48,8 +48,74 @@
     return { beta, uEnd: u(h), u, uMin: Math.min(bu, u(lo)), xMin: lo, tensionLen: h - z, tensionInt: u(h) > 0 ? integ : 0 };
   }
 
-  function gapClosure({ p, b, L, EIA, EIB, h, Et }) {
-    const q = p * b, a = L / 2;
+  function tension(u, xEnd, xFar) {
+    const M = 4000, span = xEnd - xFar;
+    if (!(u(xEnd) > 0)) return { tensionLen: 0, tensionInt: 0 };
+    let z = xFar, prev = xEnd;
+    for (let i = 1; i <= M; i++) {
+      const x = xEnd - span * i / M;
+      if (u(x) <= 0) { let p = x, q = prev; for (let j = 0; j < 80; j++) { const m = (p + q) / 2; if (u(m) <= 0) p = m; else q = m; } z = (p + q) / 2; break; }
+      prev = x;
+    }
+    const n = 2000, dz = (xEnd - z) / n;
+    let integ = u(z) + u(xEnd);
+    for (let i = 1; i < n; i++) integ += (i % 2 ? 4 : 2) * u(z + i * dz);
+    return { tensionLen: xEnd - z, tensionInt: integ * dz / 3 };
+  }
+
+  function solveLinear(A, y) {
+    const n = y.length, M = A.map((r, i) => [...r, y[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = c + 1; r < n; r++) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    const x = new Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) { let s = M[r][n]; for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k]; x[r] = s / M[r][r]; }
+    return x;
+  }
+
+  function piecewise(beta, xs, kap) {
+    const lam = [[-beta, beta], [beta, beta]];
+    const pw = (l, n) => { let re = 1, im = 0; for (let i = 0; i < n; i++) [re, im] = [re * l[0] - im * l[1], re * l[1] + im * l[0]]; return [re, im]; };
+    const P = lam.map(l => [0, 1, 2, 3].map(n => pw(l, n)));
+    const basis = (j, x, n) => {
+      const out = [];
+      for (let s = 0; s < 2; s++) {
+        const tau = s === 0 ? x - xs[j] : x - xs[j + 1];
+        const e = Math.exp(lam[s][0] * tau), c = Math.cos(lam[s][1] * tau), sn = Math.sin(lam[s][1] * tau);
+        const [pr, pi] = P[s][n];
+        out.push(e * (pr * c - pi * sn), e * (pr * sn + pi * c));
+      }
+      return out;
+    };
+    const N = kap.length, rows = [], rhs = [];
+    const row = (j, x, n, sign = 1, r = new Array(4 * N).fill(0)) => { basis(j, x, n).forEach((v, i) => { r[4 * j + i] += sign * v; }); return r; };
+    rows.push(row(0, xs[0], 2)); rhs.push(kap[0]);
+    rows.push(row(0, xs[0], 3)); rhs.push(0);
+    for (let j = 0; j < N - 1; j++) {
+      for (const n of [0, 1, 2, 3]) { rows.push(row(j + 1, xs[j + 1], n, -1, row(j, xs[j + 1], n))); rhs.push(n === 2 ? kap[j] - kap[j + 1] : 0); }
+    }
+    rows.push(row(N - 1, xs[N], 2)); rhs.push(kap[N - 1]);
+    rows.push(row(N - 1, xs[N], 3)); rhs.push(0);
+    const C = solveLinear(rows, rhs);
+    return x => {
+      let j = 0; while (j < N - 1 && x > xs[j + 1]) j++;
+      const b = basis(j, x, 0);
+      return C[4 * j] * b[0] + C[4 * j + 1] * b[1] + C[4 * j + 2] * b[2] + C[4 * j + 3] * b[3];
+    };
+  }
+
+  function springbackCurl({ EIA, EIB, k, L, a, kappa }) {
+    const compliance = 1 / EIA + 1 / EIB;
+    if (!(compliance > 0)) return { error: '2枚とも剛体では、板が平らに押し付けられないので計算できません。' };
+    const beta = (k * compliance / 4) ** 0.25, h = L / 2;
+    const u = a >= L ? piecewise(beta, [-h, h], [kappa]) : piecewise(beta, [-h, h - a, h], [0, kappa]);
+    return { beta, uEnd: u(h), u, ...tension(u, h, -h) };
+  }
+
+  function gapClosure({ p, b, L, arm, EIA, EIB, h, Et }) {
+    const q = p * b, a = arm === undefined ? L / 2 : arm;
     return q * a ** 4 / 8 * (1 / EIA + 1 / EIB) + p * h / Et;
   }
 
@@ -84,6 +150,10 @@
     if (!(L > 0)) bad.push('L');
     if (!(b > 0)) bad.push('b');
     const platen = inp.press === 'platen';
+    const shape = inp.shape === undefined || inp.shape === null || inp.shape === '' ? 'bow' : inp.shape;
+    if (!['bow', 'end'].includes(shape)) bad.push('shape');
+    const a = shape === 'end' ? num(inp.a) : null;
+    if (shape === 'end' && !(a > 0 && (!(L > 0) || a <= L * (1 + 1e-12)))) bad.push('a');
     if (!platen && !(p > 0)) bad.push('p');
     if (!(sf >= 1)) bad.push('sf');
     const allowRow = ALLOW.find(a => a.id === inp.allow) || ALLOW[0];
@@ -99,7 +169,7 @@
     const ks = Et / h, k = ks * b;
     const EIA = A.rigid ? Infinity : flexural(A.E, A.nu, A.B, A.t);
     const EIB = B.rigid ? Infinity : flexural(B.E, B.nu, B.B, B.t);
-    const unit = springback({ EIA, EIB, k, L, kappa0: 8 / (L * L) });
+    const unit = shape === 'end' ? springbackCurl({ EIA, EIB, k, L, a: Math.min(a, L), kappa: 2 / (a * a) }) : springback({ EIA, EIB, k, L, kappa0: 8 / (L * L) });
     if (unit.error) return { error: unit.error, bad: ['A.mat', 'B.mat'] };
 
     const peelSub = inp.sub === 'paint' ? tape.peel.paint[cond] : inp.sub === 'pvc' ? tape.peel.pvc[cond] : Math.min(tape.peel.paint[cond], tape.peel.pvc[cond]);
@@ -112,7 +182,7 @@
       return { uEnd, sigma: ks * uEnd, eps: uEnd / h, G: 0.5 * ks * uEnd * uEnd };
     };
     const one = resp(1);
-    const closure = platen ? null : gapClosure({ p: p / 1000, b, L, EIA, EIB, h, Et });
+    const closure = platen ? null : gapClosure({ p: p / 1000, b, L, arm: shape === 'end' ? Math.min(a, L) : L / 2, EIA, EIB, h, Et });
     const limits = {
       sigma: sigAllow / one.sigma,
       eps: epsAllow === null ? null : epsAllow / one.eps,
@@ -145,16 +215,18 @@
       tape, h, ks, k, EIA, EIB, beta: unit.beta, betaL: unit.beta * L,
       peel: peelSub, Gc, sigAllow, epsAllow, sf,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
-      uMin: unit.uMin * dsum, xMin: unit.xMin,
+      shape, a, shapeAt: shape === 'end' ? (x => x > L / 2 - a ? ((x - (L / 2 - a)) / a) ** 2 : 0) : (x => (2 * x / L) ** 2),
+      endSlope: shape === 'end' ? 2 * Math.max(A.d, B.d) / a : 4 * Math.max(A.d, B.d) / L,
+      uMin: shape === 'end' ? null : unit.uMin * dsum, xMin: shape === 'end' ? null : unit.xMin,
       tensionLen: unit.tensionLen, tensionInt: unit.tensionInt * dsum,
       force: ks * b * unit.tensionInt * dsum, lineLoad: r.sigma * b, forceAtS: ks * b * unit.tensionInt * S,
-      center: { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
+      center: shape === 'end' ? null : { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
       closure, limits, S, checks, ok, same, dist,
       platen, A, B, L, b, p
     };
   }
 
-  const api = { TAPES, MATERIALS, ALLOW, CONDITIONS, EXAMPLE, flexural, springback, gapClosure, analyze };
+  const api = { TAPES, MATERIALS, ALLOW, CONDITIONS, EXAMPLE, flexural, springback, springbackCurl, gapClosure, analyze };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WARP = api;
 })(typeof self !== 'undefined' ? self : this);

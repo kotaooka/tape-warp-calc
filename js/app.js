@@ -19,11 +19,11 @@
   const NUM_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
   const num = s => { const v = String(s ?? '').trim().replace(/[０-９．－＋ｅＥ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); return v === '' || NUM_RE.test(v) ? v : 'x'; };
 
-  const TEXT = ['Et', 'L', 'b', 'p', 'sigmaAllow', 'epsAllow', 'sf'];
+  const TEXT = ['Et', 'L', 'b', 'p', 'a', 'sigmaAllow', 'epsAllow', 'sf'];
   const PART = ['E', 'nu', 't', 'B', 'd'];
   const ex = W.EXAMPLE;
   function fromExample() {
-    const s = { tape: ex.tape, cond: ex.cond, sub: ex.sub, press: ex.press, allow: ex.allow };
+    const s = { tape: ex.tape, cond: ex.cond, sub: ex.sub, press: ex.press, shape: ex.shape, allow: ex.allow };
     TEXT.forEach(k => { s[k] = String(ex[k] ?? ''); });
     for (const P of ['A', 'B']) { s[`${P}_mat`] = ex[P].mat; PART.forEach(k => { s[`${P}_${k}`] = String(ex[P][k]); }); }
     return s;
@@ -50,6 +50,7 @@
     const def = fromExample();
     ['tape', 'cond', 'sub', 'allow', 'A_mat', 'B_mat'].forEach(k => { $(k).value = st[k]; if ($(k).value !== st[k]) { st[k] = def[k]; $(k).value = st[k]; } });
     if (!['roller', 'platen'].includes(st.press)) st.press = def.press;
+    if (!['bow', 'end'].includes(st.shape)) st.shape = def.shape;
     TEXT.forEach(k => { $(k).value = st[k] ?? ''; });
     for (const P of ['A', 'B']) { PART.forEach(k => { $(`${P}_${k}`).value = st[`${P}_${k}`] ?? ''; }); syncMat(P); }
     syncControls();
@@ -58,6 +59,12 @@
     document.querySelectorAll('#press button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.press)));
     $('pBox').hidden = st.press === 'platen';
     $('sigBox').hidden = st.allow !== 'custom';
+    document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.shape)));
+    const end = st.shape === 'end';
+    $('aBox').hidden = !end; $('aHint').hidden = !end;
+    $('partsHint').textContent = end
+      ? '反りは、反った端が平らな部分から浮く量です。2枚の反った端が開く向き（剥がれにいちばん厳しい向き）で判定し、同じ向きに反った場合も参考に出します。材質を選ぶと、23°Cの代表的な弾性率とポアソン比が入ります。'
+      : '反りは、定盤に置いたとき長さLの中央が浮く量（弓なり量）です。2枚が中央で当たって両端に隙間ができる向き（剥がれにいちばん厳しい向き）で判定し、中央に隙間ができる向きと、同じ向きに反った場合も参考に出します。材質を選ぶと、23°Cの代表的な弾性率とポアソン比が入ります。';
   }
   function readInputs() {
     const part = P => {
@@ -65,7 +72,7 @@
       if (m === 'custom') { o.E = num(st[`${P}_E`]); o.nu = num(st[`${P}_nu`]); }
       return o;
     };
-    const o = { tape: st.tape, cond: st.cond, sub: st.sub, press: st.press, allow: st.allow, A: part('A'), B: part('B') };
+    const o = { tape: st.tape, cond: st.cond, sub: st.sub, press: st.press, shape: st.shape, allow: st.allow, A: part('A'), B: part('B') };
     TEXT.forEach(k => { o[k] = num(st[k]); });
     return o;
   }
@@ -83,6 +90,7 @@
   };
   document.querySelectorAll('main input[type="text"], main select').forEach(el => { el.addEventListener('input', onInput); el.addEventListener('change', onInput); });
   document.querySelectorAll('#press button').forEach(b => b.addEventListener('click', () => { st.press = b.dataset.v; syncControls(); store.set(KEY, st); render(); }));
+  document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { st.shape = b.dataset.v; syncControls(); store.set(KEY, st); render(); }));
   $('example').addEventListener('click', () => { st = fromExample(); store.set(KEY, st); fill(); render(); toast('例の値を入れました'); });
   $('clear').addEventListener('click', () => {
     TEXT.forEach(k => { st[k] = ''; });
@@ -94,7 +102,7 @@
   const FIELD_OF = k => k.replace('.', '_');
   const SOFT = 4;
   const BAD_TEXT = {
-    tape: '品番', cond: '試験条件', Et: 'フォームの弾性率', L: '貼る長さ', b: 'テープ幅（板幅以下の正の値）', p: '圧着圧力', sf: '剥離の安全率（1以上）',
+    tape: '品番', cond: '試験条件', a: '反っている長さ（0より大きくL以下）', shape: '反りの形', Et: 'フォームの弾性率', L: '貼る長さ', b: 'テープ幅（板幅以下の正の値）', p: '圧着圧力', sf: '剥離の安全率（1以上）',
     sigmaAllow: '許容応力', epsAllow: '許容ひずみ', 'A.t': '部品Aの板厚', 'A.B': '部品Aの板幅', 'A.d': '部品Aの反り（0以上）', 'A.E': '部品Aの弾性率', 'A.nu': '部品Aのポアソン比（0以上0.5未満）',
     'B.t': '部品Bの板厚', 'B.B': '部品Bの板幅', 'B.d': '部品Bの反り（0以上）', 'B.E': '部品Bの弾性率', 'B.nu': '部品Bのポアソン比（0以上0.5未満）', 'A.mat': '部品Aの材質', 'B.mat': '部品Bの材質'
   };
@@ -123,7 +131,7 @@
       return;
     }
     const L = res.L;
-    if (Math.max(res.A.d, res.B.d) / L > 0.01) msgs.push('<div class="msg warn">! 反りが長さの1%を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。</div>');
+    if (res.endSlope > 0.04) msgs.push(`<div class="msg warn">! 反りが${res.shape === 'end' ? '反っている長さaの2%' : '長さの1%'}を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。</div>`);
     if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push('<div class="msg info">3Mは、金属やガラスのような曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。相手を剛体とみなすときの目安にしてください。</div>');
     if (res.betaL < SOFT) msgs.push('<div class="msg info">テープが板に比べて柔らかく、離したあと板は元の反りの近くまで戻り、テープは全体が伸び縮みします（βL = ' + esc(sig(res.betaL, 2)) + '）。</div>');
     $('msgs').innerHTML = msgs.join('');
@@ -138,13 +146,13 @@
       res.platen ? ['隙間', '平板で挟むので判定しません', sig(res.dsum), 'mm', C.gap] : ['隙間（圧着で閉じるか）', `閉じられる量 ${sig(res.closure)} mm`, sig(res.dsum), 'mm', C.gap]
     ];
     const ref = [
-      ['中央に隙間ができる向き（参考）', `内側の引張（端から${sig(L / 2 - res.xMin, 2)} mm）`, kPa(res.center.sigma), 'kPa', { ok: res.center.sigma <= res.sigAllow * (1 + 1e-12), ratio: res.center.ratio }],
+      res.center && ['中央に隙間ができる向き（参考）', `内側の引張（端から${sig(L / 2 - res.xMin, 2)} mm）`, kPa(res.center.sigma), 'kPa', { ok: res.center.sigma <= res.sigAllow * (1 + 1e-12), ratio: res.center.ratio }],
       ['同じ向きに反った場合（参考）', `反りの差 ${plain(+res.ddiff.toPrecision(12))} mm`, kPa(res.same.sigma), 'kPa', { ok: res.same.ok, ratio: res.same.ratio }]
-    ];
+    ].filter(Boolean);
     $('res').innerHTML = `<table class="res">${[...rows, ...ref].map(r => `<tr><th>${esc(r[0])}<small>${esc(r[1])}</small></th><td>${esc(r[2])}<span class="u">${esc(r[3])}</span>${mark(r[4])}</td></tr>`).join('')}</table>`;
     copyRows = [
       ['項目', '値', '単位', '許容', '判定'],
-      ['品番', res.tape.id, '', '', ''], ['テープ厚 h', res.h, 'mm', '', ''], ['貼る長さ L', L, 'mm', '', ''], ['テープ幅 b', res.b, 'mm', '', ''],
+      ['品番', res.tape.id, '', '', ''], ['反りの形', res.shape === 'end' ? '片端だけ反る' : '弓なり', '', '', ''], ...(res.shape === 'end' ? [['反っている長さ a', res.a, 'mm', '', '']] : []), ['テープ厚 h', res.h, 'mm', '', ''], ['貼る長さ L', L, 'mm', '', ''], ['テープ幅 b', res.b, 'mm', '', ''],
       ['部品Aの反り', res.A.d, 'mm', '', ''], ['部品Bの反り', res.B.d, 'mm', '', ''],
       ['反りの合計の上限 S', res.S, 'mm', '', ''],
       ['端の伸び', res.uEnd * 1000, 'µm', '', ''],
@@ -181,7 +189,7 @@
     const fA = res.A.rigid ? 0 : (1 / res.EIA) / (1 / res.EIA + 1 / res.EIB), fB = 1 - fA;
     const pre = Math.max(0, 1 - Math.min(t, 1)), rel = Math.max(0, t - 1);
     const D = res.dist, X = D.map(d => sx(d.x));
-    const bow = (x, d) => d * s * Xw * pre * (2 * x / L) ** 2;
+    const bow = (x, d) => d * s * Xw * pre * res.shapeAt(x);
     const yA = D.map(d => cy - tp / 2 - bow(d.x, res.A.d) - d.u * rel * s * Xu * fA);
     const yB = D.map(d => cy + tp / 2 + bow(d.x, res.B.d) + d.u * rel * s * Xu * fB);
     const tTop = D.map((d, i) => rel > 0 ? yA[i] : yB[i] - tp);
@@ -269,8 +277,9 @@
     el.innerHTML = g + '</svg>';
     $('epsLegend').hidden = ue === null;
     $('distNote').textContent = res.betaL >= SOFT
-      ? `端から約${sig(Math.PI / (2 * res.beta), 2)}mm（π/(2β)）の範囲に引張が集まり、その内側は少し圧縮になります。中ほどはほとんど伸びません。`
+      ? `${res.shape === 'end' ? '反った' : ''}端から約${sig(Math.PI / (2 * res.beta), 2)}mm（π/(2β)）の範囲に引張が集まり、その内側は少し圧縮になります。中ほどはほとんど伸びません。`
       : 'テープが板に比べて柔らかいので、テープ全体が伸び縮みします。';
+    if (res.shape === 'end' && res.betaL >= SOFT) $('distNote').textContent += '反りの始まり（平らな部分との境目）の近くにも小さな引張の山ができますが、端の値は超えません。';
   }
 
   function stopPlay() { if (raf) { cancelAnimationFrame(raf); raf = 0; $('play').textContent = '貼る流れを動かす'; } }

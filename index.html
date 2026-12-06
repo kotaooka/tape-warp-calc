@@ -161,8 +161,55 @@ footer a { color: inherit; }
 .judge.na { background: var(--bg); color: var(--muted); }
 .note-un { font-size: .78rem; color: var(--warn); margin: 0; }
 #side svg { max-height: 260px; }
-.calc ul { margin: 0; padding-left: 1.2em; font-size: .8rem; color: var(--ink2); display: flex; flex-direction: column; gap: 4px; }
-.calc a { color: var(--accent); }
+nav.tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+nav.tabs::-webkit-scrollbar { display: none; }
+nav.tabs button { flex: 0 0 auto; border: 0; background: none; color: var(--ink2); font: inherit; font-size: .92rem; padding: 8px 12px 10px; cursor: pointer; border-bottom: 3px solid transparent; }
+nav.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+nav.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabpanel { display: flex; flex-direction: column; gap: 16px; }
+.tabpanel[hidden] { display: none; }
+.more { text-align: center; }
+.linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.explain { line-height: 1.8; display: block; font-size: .9rem; }
+.explain .ex-h1 { font-size: 1.1rem; }
+.explain h3 { font-size: .98rem; margin: 26px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--accent-weak); }
+.explain p { margin: 8px 0; }
+.explain ul { margin: 6px 0; padding-left: 1.2em; color: var(--ink2); }
+.explain a { color: var(--accent); }
+.explain .eq { font: 500 1rem var(--f-num); background: var(--bg); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+.explain .eqi { font-family: var(--f-num); white-space: nowrap; }
+.explain sub { font-size: .72em; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 10px 0; max-width: 780px; }
+.figs .w2 { grid-column: span 2; }
+@media (max-width: 520px) { .figs .w2 { grid-column: auto; } }
+.fig { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); padding: 6px; }
+.fig.wide { max-width: 560px; margin: 10px 0; }
+.fig svg { display: block; width: 100%; height: auto; font-family: var(--f-ui); }
+.fig svg { max-width: 340px; margin: 0 auto; } .fig.w2 svg, .fig.wide svg { max-width: none; } .fig.sm svg { max-width: 230px; }
+.fig .t, .fig .tm, .fig .tn, .fig .cap, .fig .ti { font-size: 13px; }
+.fig .t { fill: var(--ink2); } .fig .tm { fill: var(--muted); font-size: 12px; } .fig .tn { fill: var(--ng); } .fig .cap { fill: var(--ink); font-weight: 700; } .fig .ti { fill: var(--surface); font-weight: 700; }
+.fig .s { font-size: 10px; }
+.fig .pa { fill: var(--ink2); } .fig .pb { fill: var(--muted); } .fig .tp { fill: var(--ok); opacity: .55; }
+.fig .plate, .fig .plateb { fill: none; stroke-width: 7; stroke-linecap: round; } .fig .plate { stroke: var(--ink2); } .fig .plateb { stroke: var(--muted); }
+.fig .sp { fill: none; stroke: var(--ok); stroke-width: 1.6; } .fig .sx { fill: none; stroke: var(--ng); stroke-width: 2.4; }
+.fig .dim { fill: none; stroke: var(--ink2); stroke-width: 1; } .fig .dsh { stroke-dasharray: 3 3; } .fig .ahd { fill: var(--ink2); }
+.fig .base { stroke: var(--muted); stroke-width: 2; } .fig .pr { stroke: var(--accent); stroke-width: 2; }
+.fig .ax { fill: none; stroke: var(--muted); stroke-width: 1; } .fig .cu { fill: none; stroke: var(--s1); stroke-width: 2.4; } .fig .area { fill: var(--ng-weak); stroke: none; } .fig .dot { fill: var(--ng); }
+table.ex-t { border-collapse: collapse; width: 100%; font-size: .86rem; }
+table.ex-t th { text-align: left; white-space: nowrap; vertical-align: top; padding: 6px 12px 6px 0; color: var(--ink2); font-weight: 700; }
+table.ex-t td { padding: 6px 0; overflow-wrap: anywhere; }
+table.ex-t .eqi { white-space: normal; }
+table.ex-t tr + tr { border-top: 1px solid var(--grid); }
+@media (max-width: 520px) { table.ex-t th, table.ex-t td { display: block; padding: 2px 0; } table.ex-t tr { display: block; padding: 6px 0; } }
+table.live { border-collapse: collapse; width: 100%; font-size: .86rem; line-height: 1.5; }
+table.live th { text-align: left; font-weight: 400; padding: 7px 10px 7px 0; }
+table.live th b { display: block; color: var(--ink2); font-size: .78rem; font-weight: 400; }
+table.live th .f { font-family: var(--f-num); color: var(--ink); }
+table.live th small { display: block; font-family: var(--f-num); color: var(--muted); font-size: .76rem; overflow-wrap: anywhere; }
+table.live td { font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; vertical-align: top; padding: 7px 0; }
+table.live td .u { color: var(--muted); font-size: .78rem; margin-left: 3px; }
+table.live tr + tr { border-top: 1px solid var(--grid); }
+table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -173,10 +220,15 @@ footer a { color: inherit; }
       <span class="std">3M GT7100 ／ 弾性床上の梁</span>
       <button class="btn theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button>
     </div>
+    <nav class="tabs" id="tabsNav" role="tablist" aria-label="表示">
+      <button role="tab" id="tab-calc" aria-controls="calcPanel" aria-selected="true" data-tab="calc" type="button">計算</button>
+      <button role="tab" id="tab-explain" aria-controls="explainPanel" aria-selected="false" data-tab="explain" type="button">解説</button>
+    </nav>
   </div>
 </header>
 
 <main class="wrap">
+  <div id="calcPanel" class="tabpanel" role="tabpanel" aria-labelledby="tab-calc" tabindex="-1">
   <p class="lead">3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求めます。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸びと、圧着で隙間が閉じるかを判定します。</p>
   <div class="box verdict" id="verdict" aria-live="polite"></div>
   <section class="panel">
@@ -261,18 +313,72 @@ footer a { color: inherit; }
     </div>
   </section>
 
-  <div class="box calc">
-    <h2>計算のしかた</h2>
-    <p class="hint">2枚の板を、テープをばねとみなした弾性床でつないだ梁として扱います（Winkler床上の梁）。板の曲げ剛性は EI = E·B·t³ / (12(1-ν²))（幅の広い板の円筒曲げ）、テープのばね定数は k = (E<sub>テープ</sub> / h)·b です。反りは浅い円弧とみなし、弓なりは全長で曲率 κ = 8δ / L²、片端だけ反る形は反っている長さ a の範囲だけ曲率 κ = 2δ / a²（残りは平ら）にします。</p>
-    <ul>
-      <li>剥離：平らに貼ったあと手を離すと、2枚は元の曲率 κ<sub>A</sub> + κ<sub>B</sub> に戻ろうとし、テープが引き止めます。2枚の開き u(x) について u⁗ + 4β⁴u = 0、4β⁴ = k(1/EI<sub>A</sub> + 1/EI<sub>B</sub>) を、両端で曲げモーメントとせん断力が0の条件で解きます。片端だけ反る形は、平らな部分と反った部分を別々に解き、境目で開き・傾き・曲げモーメント・せん断力がつながる条件で連立させます。端の伸び u<sub>端</sub>、ひずみ u<sub>端</sub>/h、応力 σ = (E<sub>テープ</sub>/h)·u<sub>端</sub>、剥離エネルギー G = ½·(E<sub>テープ</sub>/h)·u<sub>端</sub>² を出します。G は、180°剥離強さ P から求めた剥がれに要るエネルギー G<sub>c</sub> = 2P を安全率で割った値と比べます。</li>
-      <li>向き：2枚が中央で当たり両端が開く向きでは、離したあと端のテープが引っ張られます（これで判定します）。中央に隙間ができる向きでは、端のテープは押され、端から約 π/(2β) 内側に引張が出ます（長い板では端の値の約21%）。片端だけ反る形は、2枚の反った端が開く向きで判定します。</li>
-      <li>隙間：最悪の隙間は δ<sub>A</sub> + δ<sub>B</sub> です。圧着圧力 p で閉じられる量を、中央が当たって両端が開く形の片持ち梁のたわみ p·b·(L/2)⁴/(8EI) の2枚分（片端だけ反る形は長さ a の片持ち梁 p·b·a⁴/(8EI)）と、テープが押されて縮む量 p·h / E<sub>テープ</sub> の和とします。</li>
-      <li>反りの合計の上限：応力・ひずみ・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例するので、それぞれの許容値から上限を出し、いちばん小さいものを上限とします。</li>
-      <li>計算は貼った直後の弾性の値です。フォームは時間とともに応力が緩む（3MのTDS）ので、長い時間では戻り力は小さくなります。温度変化による伸び縮みの差、2方向の反りやねじれ、外から掛かる荷重は入れていません。</li>
-      <li>出典：品番・厚さ・180°剥離強さは <a href="https://multimedia.3m.com/mws/media/2427223O/3m-acrylic-foam-tape-gt7100-series-technical-data-sheet.pdf" target="_blank" rel="noopener">3M GT7100シリーズのTDS（2025年12月版）</a>、静荷重・動荷重の目安と圧着圧力は3M VHB Tape 4941のTDS（2022年10月版）です。</li>
-    </ul>
+  <p class="hint more">計算式と図は「<button type="button" class="linkbtn" data-goto="explain">解説</button>」タブにあります。</p>
   </div>
+
+  <section id="explainPanel" role="tabpanel" aria-labelledby="tab-explain" tabindex="0" hidden>
+    <div class="box explain">
+      <h2 class="ex-h1">計算のしかた</h2>
+      <p>反った2枚の板をテープで平らに貼ると、手を離したあと板は元の形に戻ろうとし、テープがそれを引き止めます。このとき<strong>テープの端がいちばん強く引っ張られる</strong>ので、その値が許容値を超えないかで「剥がれるか」を判定します。あわせて、貼るときに<strong>圧着の力で隙間を閉じられるか</strong>も見ます。</p>
+
+      <h3>1. モデル</h3>
+      <div class="figs"><div class="fig w2"><svg viewBox="0 0 350 156" role="img" aria-label="側面：部品A・テープ・部品Bの重なりと長さL"><defs><marker id="ah1" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><rect class="pa" x="20" y="22" width="270" height="16" rx="2"/><polyline class="sp" points="30,38 30,40.2 34,42.4 26,46.8 34,51.2 26,55.6 30,57.8 30,60"/><polyline class="sp" points="49,38 49,40.2 53,42.4 45,46.8 53,51.2 45,55.6 49,57.8 49,60"/><polyline class="sp" points="68,38 68,40.2 72,42.4 64,46.8 72,51.2 64,55.6 68,57.8 68,60"/><polyline class="sp" points="87,38 87,40.2 91,42.4 83,46.8 91,51.2 83,55.6 87,57.8 87,60"/><polyline class="sp" points="106,38 106,40.2 110,42.4 102,46.8 110,51.2 102,55.6 106,57.8 106,60"/><polyline class="sp" points="125,38 125,40.2 129,42.4 121,46.8 129,51.2 121,55.6 125,57.8 125,60"/><polyline class="sp" points="144,38 144,40.2 148,42.4 140,46.8 148,51.2 140,55.6 144,57.8 144,60"/><polyline class="sp" points="163,38 163,40.2 167,42.4 159,46.8 167,51.2 159,55.6 163,57.8 163,60"/><polyline class="sp" points="182,38 182,40.2 186,42.4 178,46.8 186,51.2 178,55.6 182,57.8 182,60"/><polyline class="sp" points="201,38 201,40.2 205,42.4 197,46.8 205,51.2 197,55.6 201,57.8 201,60"/><polyline class="sp" points="220,38 220,40.2 224,42.4 216,46.8 224,51.2 216,55.6 220,57.8 220,60"/><polyline class="sp" points="239,38 239,40.2 243,42.4 235,46.8 243,51.2 235,55.6 239,57.8 239,60"/><polyline class="sp" points="258,38 258,40.2 262,42.4 254,46.8 262,51.2 254,55.6 258,57.8 258,60"/><polyline class="sp" points="277,38 277,40.2 281,42.4 273,46.8 281,51.2 273,55.6 277,57.8 277,60"/><rect class="pb" x="20" y="60" width="270" height="24" rx="2"/><text class="ti" x="28" y="34">部品A</text><text class="ti" x="28" y="76">部品B</text><path class="dim" d="M296 22H306M296 38H306M296 60H306M296 84H306"/><text class="t" x="310" y="34">t<tspan class="s" dy="3">A</tspan></text><text class="t" x="310" y="53">h</text><text class="t" x="310" y="76">t<tspan class="s" dy="3">B</tspan></text><path class="dim" d="M20 104H290" marker-start="url(#ah1)" marker-end="url(#ah1)"/><text class="t" x="155" y="122" text-anchor="middle">L（貼る長さ）</text><text class="tm" x="20" y="146">テープを、板を引き戻すばねの列とみなす</text></svg></div><div class="fig sm"><svg viewBox="0 0 200 156" role="img" aria-label="断面：板幅Bとテープ幅b"><defs><marker id="ah2" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="dim" d="M20 14H180" marker-start="url(#ah2)" marker-end="url(#ah2)"/><text class="t" x="100" y="10" text-anchor="middle">板幅 B</text><rect class="pa" x="20" y="22" width="160" height="16" rx="2"/><rect class="tp" x="72" y="38" width="56" height="22"/><rect class="pb" x="20" y="60" width="160" height="24" rx="2"/><path class="dim" d="M72 104H128" marker-start="url(#ah2)" marker-end="url(#ah2)"/><text class="t" x="100" y="122" text-anchor="middle">テープ幅 b</text><text class="tm" x="20" y="146">断面（L の向きに見る）</text></svg></div></div>
+      <p>2枚の板を、テープをばねの列（Winkler床）でつないだ梁として扱います。板とテープの硬さは次の2つの値で表します。</p>
+      <div class="eq">EI = E·B·t³ / (12 (1 − ν²))</div>
+      <ul>
+        <li>板の曲げ剛性。E は弾性率、ν はポアソン比、B は板幅、t は板厚です。幅の広い板（円筒曲げ）として ν の分だけ硬くしています。剛体は EI = ∞ です</li>
+      </ul>
+      <div class="eq">k = (E<sub>t</sub> / h)·b</div>
+      <ul>
+        <li>テープの、長さ 1 mm あたりのばね定数。E<sub>t</sub> はフォームの弾性率、h はテープの厚さ、b はテープ幅です。E<sub>t</sub> / h は面積あたりのばね定数で、伸び u のとき応力は (E<sub>t</sub> / h)·u です</li>
+      </ul>
+
+      <h3>2. 反りの形と曲率</h3>
+      <div class="figs"><div class="fig"><svg viewBox="0 0 260 140" role="img" aria-label="弓なり：長さLの中央がδ浮く"><defs><marker id="ah3" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="base" d="M10 96H250"/><text class="tm" x="250" y="112" text-anchor="end">定盤</text><path class="plate" d="M20 92Q130 52 240 92"/><path class="dim" d="M130 95V74" marker-start="url(#ah3)" marker-end="url(#ah3)"/><text class="t" x="136" y="88.5" text-anchor="start">δ</text><path class="dim" d="M20 128H240" marker-start="url(#ah3)" marker-end="url(#ah3)"/><text class="t" x="130" y="120" text-anchor="middle">L</text><text class="cap" x="10" y="20">弓なり：κ = 8δ / L²</text></svg></div><div class="fig"><svg viewBox="0 0 260 140" role="img" aria-label="片端：端から長さaの範囲がδ浮く"><defs><marker id="ah4" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="base" d="M10 96H250"/><path class="plate" d="M20 92H160Q200 92 240 66"/><path class="dim" d="M246 95V68" marker-start="url(#ah4)" marker-end="url(#ah4)"/><text class="t" x="240" y="85.5" text-anchor="end">δ</text><path class="dim dsh" d="M160 84V112"/><path class="dim" d="M160 120H240" marker-start="url(#ah4)" marker-end="url(#ah4)"/><text class="t" x="200" y="136" text-anchor="middle">a（反っている長さ）</text><text class="cap" x="10" y="20">片端：κ = 2δ / a²（a の中だけ）</text></svg></div></div>
+      <p>反りは浅い円弧とみなし、曲率 κ（1/半径）にします。2枚が互いに開く向き（いちばん厳しい向き）では、戻ろうとする曲率は2枚の和です。</p>
+      <div class="eq">κ = 8 (δ<sub>A</sub> + δ<sub>B</sub>) / L²　（弓なり）</div>
+      <div class="eq">κ = 2 (δ<sub>A</sub> + δ<sub>B</sub>) / a²　（片端だけ。残りの長さは平ら）</div>
+
+      <h3>3. 貼ってから離すまで</h3>
+      <div class="figs"><div class="fig"><svg viewBox="0 0 210 140" role="img" aria-label="貼る前：中央が当たり両端に隙間がある"><defs><marker id="ah5" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="plate" d="M15 26Q100 70 185 26"/><path class="plateb" d="M15 82Q100 38 185 82"/><rect class="tp" x="88" y="48" width="24" height="12"/><path class="dim" d="M192 27V80" marker-start="url(#ah5)" marker-end="url(#ah5)"/><text class="t" x="198" y="57.5" text-anchor="start"></text><text class="t" x="190" y="104" text-anchor="end">隙間 δ<tspan class="s" dy="3">A</tspan><tspan dy="-3"> + δ</tspan><tspan class="s" dy="3">B</tspan></text><text class="cap" x="10" y="130">① 貼る前</text></svg></div><div class="fig"><svg viewBox="0 0 210 140" role="img" aria-label="圧着：圧力pで平らに押しつける"><defs><marker id="ah6" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="plate" d="M15 44H185"/><rect class="tp" x="15" y="48" width="170" height="10"/><path class="plateb" d="M15 62H185"/><path class="pr" d="M45 6V34" marker-end="url(#ah6)"/><path class="pr" d="M100 6V34" marker-end="url(#ah6)"/><path class="pr" d="M155 6V34" marker-end="url(#ah6)"/><text class="t" x="112" y="22">p</text><text class="tm" x="100" y="96" text-anchor="middle">隙間が閉じれば ○</text><text class="cap" x="10" y="130">② 圧着</text></svg></div><div class="fig"><svg viewBox="0 0 210 140" role="img" aria-label="離したあと：板が戻ろうとして端のテープが引っ張られる"><defs><marker id="ah7" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="sx" d="M15 41.5V68.5"/><path class="sx" d="M29.2 43.5V66.5"/><path class="sp" d="M43.3 45.1V64.9"/><path class="sp" d="M57.5 46.4V63.6"/><path class="sp" d="M71.7 47.3V62.7"/><path class="sp" d="M85.8 47.8V62.2"/><path class="sp" d="M100 48V62"/><path class="sp" d="M114.2 47.8V62.2"/><path class="sp" d="M128.3 47.3V62.7"/><path class="sp" d="M142.5 46.4V63.6"/><path class="sp" d="M156.7 45.1V64.9"/><path class="sx" d="M170.8 43.5V66.5"/><path class="sx" d="M185 41.5V68.5"/><path class="plate" d="M15 38Q100 64 185 38"/><path class="plateb" d="M15 72Q100 46 185 72"/><text class="tn" x="100" y="100" text-anchor="middle">端のテープが引っ張られる</text><text class="cap" x="10" y="130">③ 離したあと</text></svg></div></div>
+      <p>図の反りは大きく描いています。① 中央が当たり、両端に δ<sub>A</sub> + δ<sub>B</sub> の隙間があります。② 圧着で平らにします（隙間が閉じるかを判定）。③ 手を離すと板が戻ろうとし、端のテープが引っ張られます（剥がれるかを判定）。</p>
+
+      <h3>4. テープの伸び u(x)</h3>
+      <p>2枚の開き（テープの伸び）u(x) は、弾性床の上の梁の式に従います。</p>
+      <div class="eq">u⁗ + 4β⁴ u = 0　　4β⁴ = k (1/EI<sub>A</sub> + 1/EI<sub>B</sub>)</div>
+      <ul>
+        <li>端の条件：板の端では曲げモーメントとせん断力が 0 なので、u″ = κ、u‴ = 0。この条件で式を解いて端の伸び u<sub>端</sub> を出します</li>
+        <li>片端だけ反る形は、平らな部分と反った部分を別々に解き、境目で u・u′・u‴ がつながり u″ が κ だけ跳ぶ条件で連立させます</li>
+        <li>β は板とテープの硬さの比で、1/β が「テープが板を引き止める長さ」の目安です。βL が 4 より大きいと、板は端の近くだけで引き戻され、そのとき <span class="eqi">u<sub>端</sub> ≈ κ / (2β²)</span> です</li>
+      </ul>
+      <div class="fig wide"><svg viewBox="0 0 440 180" role="img" aria-label="端からの距離と伸び：端で最大、π/(4β)で0になり、内側は少し押される"><defs><marker id="ah8" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><path class="ax" d="M60 20V176M60 100H430"/><path class="area" d="M60 100L60 36L61.1 38.5L62.2 40.9L63.4 43.3L64.5 45.7L65.6 48L66.8 50.2L67.9 52.4L69 54.5L70.1 56.6L71.2 58.7L72.4 60.7L73.5 62.6L74.6 64.5L75.8 66.4L76.9 68.2L78 70L79.1 71.7L80.2 73.4L81.4 75L82.5 76.6L83.6 78.2L84.8 79.7L85.9 81.1L87 82.5L88.1 83.9L89.2 85.3L90.4 86.6L91.5 87.8L92.6 89L93.8 90.2L94.9 91.3L96 92.4L97.1 93.5L98.2 94.5L99.4 95.5L100.5 96.5L101.6 97.4L102.8 98.3L103.9 99.2L105 100Z"/><polyline class="cu" points="60,36 61.5,39.3 63,42.5 64.5,45.7 66,48.7 67.5,51.7 69,54.5 70.5,57.3 72,60 73.5,62.6 75,65.2 76.5,67.6 78,70 79.5,72.3 81,74.5 82.5,76.6 84,78.7 85.5,80.6 87,82.5 88.5,84.4 90,86.1 91.5,87.8 93,89.4 94.5,91 96,92.4 97.5,93.9 99,95.2 100.5,96.5 102,97.7 103.5,98.9 105,100 106.5,101.1 108,102 109.5,103 111,103.9 112.5,104.7 114,105.5 115.5,106.3 117,107 118.5,107.6 120,108.2 121.5,108.8 123,109.3 124.5,109.8 126,110.3 127.5,110.7 129,111 130.5,111.4 132,111.7 133.5,112 135,112.2 136.5,112.4 138,112.6 139.5,112.8 141,112.9 142.5,113.1 144,113.1 145.5,113.2 147,113.3 148.5,113.3 150,113.3 151.5,113.3 153,113.3 154.5,113.2 156,113.2 157.5,113.1 159,113 160.5,112.9 162,112.8 163.5,112.7 165,112.5 166.5,112.4 168,112.2 169.5,112.1 171,111.9 172.5,111.7 174,111.6 175.5,111.4 177,111.2 178.5,111 180,110.8 181.5,110.6 183,110.3 184.5,110.1 186,109.9 187.5,109.7 189,109.5 190.5,109.3 192,109 193.5,108.8 195,108.6 196.5,108.4 198,108.1 199.5,107.9 201,107.7 202.5,107.5 204,107.2 205.5,107 207,106.8 208.5,106.6 210,106.4 211.5,106.2 213,106 214.5,105.8 216,105.6 217.5,105.4 219,105.2 220.5,105 222,104.8 223.5,104.6 225,104.4 226.5,104.2 228,104 229.5,103.9 231,103.7 232.5,103.5 234,103.4 235.5,103.2 237,103.1 238.5,102.9 240,102.8 241.5,102.6 243,102.5 244.5,102.3 246,102.2 247.5,102.1 249,102 250.5,101.8 252,101.7 253.5,101.6 255,101.5 256.5,101.4 258,101.3 259.5,101.2 261,101.1 262.5,101 264,100.9 265.5,100.8 267,100.8 268.5,100.7 270,100.6 271.5,100.5 273,100.5 274.5,100.4 276,100.3 277.5,100.3 279,100.2 280.5,100.2 282,100.1 283.5,100 285,100 286.5,100 288,99.9 289.5,99.9 291,99.8 292.5,99.8 294,99.8 295.5,99.7 297,99.7 298.5,99.7 300,99.6 301.5,99.6 303,99.6 304.5,99.6 306,99.6 307.5,99.5 309,99.5 310.5,99.5 312,99.5 313.5,99.5 315,99.5 316.5,99.5 318,99.5 319.5,99.4 321,99.4 322.5,99.4 324,99.4 325.5,99.4 327,99.4 328.5,99.4 330,99.4 331.5,99.4 333,99.4 334.5,99.4 336,99.4 337.5,99.4 339,99.4 340.5,99.4 342,99.4 343.5,99.5 345,99.5 346.5,99.5 348,99.5 349.5,99.5 351,99.5 352.5,99.5 354,99.5 355.5,99.5 357,99.5 358.5,99.5 360,99.5 361.5,99.5 363,99.6 364.5,99.6 366,99.6 367.5,99.6 369,99.6 370.5,99.6 372,99.6 373.5,99.6 375,99.6 376.5,99.6 378,99.6 379.5,99.7 381,99.7 382.5,99.7 384,99.7 385.5,99.7 387,99.7 388.5,99.7 390,99.7 391.5,99.7 393,99.7 394.5,99.8 396,99.8 397.5,99.8 399,99.8 400.5,99.8 402,99.8 403.5,99.8 405,99.8 406.5,99.8 408,99.8 409.5,99.8 411,99.8 412.5,99.8 414,99.9 415.5,99.9 417,99.9 418.5,99.9 420,99.9"/><circle class="dot" cx="60" cy="36" r="3.5"/><text class="tn" x="68" y="32">u<tspan class="s" dy="3">端</tspan></text><path class="dim dsh" d="M105 100V122"/><path class="dim" d="M60 118H105.0" marker-start="url(#ah8)" marker-end="url(#ah8)"/><text class="t" x="82.5" y="0" text-anchor="middle"></text><text class="t" x="111" y="122">π / (4β)</text><text class="tn" x="66" y="146">引張（剥がす向き）の範囲</text><text class="tm" x="197.5" y="128">押される（端の約 21%）</text><text class="t" x="428" y="94" text-anchor="end">端からの距離 x</text><text class="t" x="54" y="16" text-anchor="end">伸び u</text><text class="t" x="54" y="104" text-anchor="end">0</text><text class="tm" x="128.8" y="40">色の面積 × (E<tspan class="s" dy="3">t</tspan><tspan dy="-3"> / h) × b = 端の引張の合計 F</tspan></text></svg></div>
+      <p>伸びは端で最大で、端から約 π/(4β) の内側で 0 になり、その先では少し押されます。引張の部分の面積にばね定数を掛けたものが、端を引き剥がそうとする力の合計 F です。</p>
+
+      <h3>5. 判定</h3>
+      <table class="ex-t">
+        <tr><th>端の応力</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>端</sub></span> ≤ 許容応力（入力の値。既定は 3M の静荷重の目安 1.7 kPa。いま使っている値は 7. の表）</td></tr>
+        <tr><th>端のひずみ</th><td><span class="eqi">ε = u<sub>端</sub> / h</span> ≤ 許容ひずみ（入れたときだけ）</td></tr>
+        <tr><th>剥離エネルギー</th><td><span class="eqi">G = ½ (E<sub>t</sub> / h)·u<sub>端</sub>²</span> ≤ <span class="eqi">2P / 安全率</span>（P は 180°剥離強さ。180°剥離では剥がした長さの2倍だけ引くので、剥がれに要るエネルギーは G<sub>c</sub> = 2P）</td></tr>
+        <tr><th>隙間</th><td><span class="eqi">δ<sub>A</sub> + δ<sub>B</sub> ≤ p·b·(L/2)⁴ / 8 × (1/EI<sub>A</sub> + 1/EI<sub>B</sub>) + p·h / E<sub>t</sub></span>。前の項は、中央が当たって両端が開く形を片持ち梁とみなした板のたわみ、後ろの項はテープが押されて縮む量です（片端だけ反る形は L/2 を a にします）</td></tr>
+      </table>
+
+      <h3>6. 反りの合計の上限 S</h3>
+      <p>応力・ひずみ・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例します。それぞれが許容値にちょうど達する反りの合計を出し、いちばん小さいものが上限 S です。片方の反りが 0 ならもう片方は S まで、等分するなら各 S/2 までです。</p>
+      <div class="eq">S = min( 応力の上限, ひずみの上限, 剥離エネルギーの上限, 隙間の上限 )</div>
+
+      <h3>7. 今の入力での計算</h3>
+      <p class="hint">「計算」タブの入力をそのまま使っています。</p>
+      <div id="live"></div>
+
+      <h3>8. 仮定と出典</h3>
+      <ul>
+        <li>向き：2枚が中央で当たり両端が開く向きで判定します。中央に隙間ができる向きでは、端のテープは押され、端から約 π/(2β) 内側に引張が出ます（長い板では端の値の約21%）。片端だけ反る形は、2枚の反った端が開く向きで判定します</li>
+        <li>計算は貼った直後の弾性の値です。フォームは時間とともに応力が緩む（3MのTDS）ので、長い時間では戻り力は小さくなります。温度変化による伸び縮みの差、2方向の反りやねじれ、外から掛かる荷重は入れていません</li>
+        <li>フォームの弾性率は GT の公式値ではありません。既定の 0.4 MPa は、3M の日本語版 TDS（GT71-J-1、2014年10月）p.2 の GT7112 の 25% 圧縮荷重 約 0.10 MPa から出した目安です</li>
+        <li>出典：品番・厚さ・180°剥離強さは <a href="https://multimedia.3m.com/mws/media/2427223O/3m-acrylic-foam-tape-gt7100-series-technical-data-sheet.pdf" target="_blank" rel="noopener">3M GT7100シリーズのTDS（2025年12月版）</a>、静荷重・動荷重の目安と圧着圧力は3M VHB Tape 4941のTDS（2022年10月版）です。弾性床の上の梁の式は Hetényi「Beams on Elastic Foundation」（1946）です</li>
+      </ul>
+    </div>
+  </section>
   <footer>
     <a href="https://github.com/kotaooka/tape-warp-calc">GitHub</a> ・ MIT License<span class="support"> ・ <a href="https://buymeacoffee.com/kotaooka" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> 開発を応援する（Buy Me a Coffee）</a></span>
   </footer>

@@ -260,6 +260,43 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   global.SALMON = { sigEnd, sigIn };
 }
 
+{
+  const r = W.analyze(base), A = base.A, B = base.B;
+  const EI = P => P.E * P.B * P.t ** 3 / (12 * (1 - P.nu ** 2));
+  const h = 0.8, ks = base.Et / h, k = ks * base.b;
+  const beta = (k * (1 / EI(A) + 1 / EI(B)) / 4) ** 0.25;
+  const dsum = A.d + B.d;
+  check('解説：反りの曲率（弓なり）κ = 8(δA + δB)/L²', r.kappa, 8 * dsum / base.L ** 2, 1e-15);
+  const pl = base.p / 1000 * base.b * (base.L / 2) ** 4 / 8 * (1 / EI(A) + 1 / EI(B)), tp = base.p / 1000 * h / base.Et;
+  check('解説：板のたわみで閉じる隙間 = p·b·(L/2)⁴/8 × (1/EI_A + 1/EI_B)', r.closurePlate, pl, 1e-12);
+  check('解説：テープが縮んで閉じる隙間 = p·h/E', r.closureTape, tp, 1e-12);
+  check('解説：閉じられる隙間は 2 つの和', r.closure, pl + tp, 1e-12);
+  const rows = W.explainRows(r), get = key => rows.find(x => x.key === key);
+  const want = {
+    EIA: EI(A), EIB: EI(B), k, beta, betaL: beta * base.L, kappa: 8 * dsum / base.L ** 2,
+    uEnd: r.uEnd * 1000, sigma: ks * r.uEnd * 1000, eps: r.uEnd / h * 100, G: 0.5 * ks * r.uEnd ** 2 * 1000,
+    Gallow: 2 * 7.5 / 10 / 2 * 1000, sigAllow: 1.7, closure: pl + tp,
+    S: Math.min(1.7e-3 / (ks * r.uEnd / dsum), Math.sqrt((2 * 7.5 / 10 / 2) / (0.5 * ks * (r.uEnd / dsum) ** 2)), pl + tp)
+  };
+  for (const [key, v] of Object.entries(want)) {
+    const row = get(key);
+    truthy(`解説の表に ${key} の行がある`, row && row.label && row.formula && row.sub && row.unit !== undefined);
+    if (row) rel(`解説の表の ${key} = 式から別に出した値`, row.value, v, 1e-9);
+  }
+  const ex = W.analyze({ ...base, shape: 'end', a: 40 });
+  check('解説：反りの曲率（片端）κ = 2(δA + δB)/a²', ex.kappa, 2 * dsum / 40 ** 2, 1e-15);
+  check('解説：片端の隙間は長さ a の片持ち', ex.closurePlate, base.p / 1000 * base.b * 40 ** 4 / 8 * (1 / EI(A) + 1 / EI(B)), 1e-12);
+  truthy('解説：片端の曲率の式は 2δ/a²', W.explainRows(ex).find(x => x.key === 'kappa').formula.includes('a²'));
+  const rg = W.explainRows(W.analyze({ ...base, B: { ...base.B, mat: 'rigid' } }));
+  check('解説：剛体の EI は無限大', rg.find(x => x.key === 'EIB').value, Infinity);
+  const pt = W.explainRows(W.analyze({ ...base, press: 'platen' }));
+  truthy('解説：平板で挟むときは隙間の行が無い', !pt.find(x => x.key === 'closure'));
+  check('解説：許容ひずみを入れると表に出る', W.explainRows(W.analyze({ ...base, epsAllow: 0.5 })).find(x => x.key === 'epsAllow').value, 0.5, 1e-12);
+  truthy('解説：許容ひずみ未入力なら行が無い', !rows.find(x => x.key === 'epsAllow'));
+  check('解説：動荷重を選ぶと許容応力は 85 kPa', W.explainRows(W.analyze({ ...base, allow: 'dynamic' })).find(x => x.key === 'sigAllow').value, 85, 1e-9);
+  check('解説：入力が不正なら表は空', W.explainRows(W.analyze({ ...base, L: 0 })).length, 0);
+}
+
 if (fails.length) {
   console.log(fails.join('\n'));
   console.log(`\n${fails.length} / ${n} 件が不一致`);

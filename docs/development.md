@@ -1,0 +1,84 @@
+# 開発者向け情報（tape-warp-calc）
+
+利用者向けの説明は [README.md](../README.md)、仕様は [SPEC.md](../SPEC.md) にあります。
+
+## ファイル構成
+
+```
+index.html             画面（スタイルを含む）
+js/tape-data.js        GT7100 の品番・厚さ・180° 剥離・せん断の表、樹脂の代表値、許容応力の選択肢。Node でも読み込み可
+js/warp.js             計算（曲げ剛性、2 枚の梁を Winkler 床でつないだ戻りの解、隙間、判定と上限、例の値）。Node でも読み込み可
+js/app.js              画面処理（入力、判定の表、横から見た図と再生、許容域の図、伸びの分布、テーマ、入力の保存、Service Worker の登録）
+sw.js                  オフライン用のキャッシュ処理（Service Worker）
+manifest.webmanifest   アプリとして追加するための設定
+og.png                 SNS 共有用の画像（tools/make_og.py で作る）
+icons/                 アプリアイコン（tools/make_icons.py で作る）
+docs/screenshots/      README 用のスクリーンショット（tools/screenshots.py で撮る）
+tests/test.js          検算テスト
+tests/make_expected.py 独立した実装（scipy の solve_bvp）で期待値 tests/expected.json を作る
+scripts/               漏れの検査（check-leaks.py）と画面の自動検査（check-web.mjs）
+design/                合意したデザイン案
+.github/workflows/     push 時の自動テストとセキュリティ検査
+```
+
+## 更新して公開するとき
+
+- GitHub Pages は main ブランチのルートを公開しています
+- 公開しているファイルを変えたら `sw.js` の `VERSION` を上げる
+
+## テスト
+
+```
+node tests/test.js    # 不一致があれば終了コード 1
+```
+
+期待値を作り直すとき（計算の条件を足したときだけ）：
+
+```
+pip install numpy scipy
+python tests/make_expected.py
+```
+
+## 実装のメモ
+
+- **単位**：長さ mm、力 N、応力・弾性率 MPa（N/mm²）。画面では応力を kPa、伸びを µm、剥離エネルギーを J/m²（= N/mm × 1000）で出す。180° 剥離強さは N/cm なので 10 で割って N/mm にする
+- **戻りの解**（`springback`）：相対の開き u(x) を対称解 C1·cosh βx·cos βx + C2·sinh βx·sin βx とし、x = L/2 で u'' = κ0、u''' = 0 の 2 元連立で C1・C2 を出す。βL が大きいと cosh があふれるので、cosh βx・sinh βx を cosh(βL/2) で割った形（指数の差）で計算する
+- **内側の最小**：u を 4000 分割で探してから三分探索で詰める。中央に隙間ができる向きの引張は、この最小値の符号を変えたもの
+- **向き**：u'' = κ0 > 0 は、2 枚が中央で当たり両端が開く向き。端の u が正（引張）になる。横から見た図も、貼る前は両端に隙間ができる形で描く
+- **上限 S**：単位の反り（δA + δB = 1 mm）で一度解き、応力・ひずみ・隙間は比例、剥離エネルギーは 2 乗に比例するとして各上限を出し、最小を S とする
+- **剛体**：1/EI = 0。2 枚とも剛体はエラー
+- **入力の保存**：localStorage のキー `tape-warp-calc-inputs`。読み書きはすべて try/catch で囲み、保存できない環境でも動く
+- **テーマ**：QC Workbench の全ツールで共通のキー `qc-workbench-theme`
+
+## コードの根拠（規格・資料）
+
+- 品番・厚さ・剥離・せん断：3M Acrylic Foam Tape GT7100 Series Technical Data Sheet（2025 年 12 月版）p.1〜3
+- 静荷重 57 cm²/kg（1.7 kPa）・動荷重 85 kPa：3M VHB Tape 4941・5925 の TDS「Design Considerations」
+- 圧着圧力 100 kPa：3M VHB Tape Design Guide p.19、5925 の TDS p.3
+- 剛体どうしは 1.1 mm 以上：4941・5925 の TDS
+- フォームの弾性率の目安：3M「VHB Tapes Technical Data」2011 p.7（4941 系 G = 0.3 MPa）、Salmon ほか 2013 PSTC Table 1（G23F の Prony 級数）、Hennage 2004 Fig. 4.3-1
+- 弾性床上の梁：M. Hetényi「Beams on Elastic Foundation」（半無限梁の端のモーメント）
+- 隙間の閉じられる量：等分布荷重を受ける片持ち梁の先端のたわみ qa⁴/(8EI)（材料力学の教科書の公式）に、テープの圧縮 p·h/E を足したもの
+- 剥離に要るエネルギー G_c = 2P：剥離角 θ の剥離試験のエネルギー解放率 G = P(1 − cos θ)（Kendall 1975）で θ = 180° としたもの
+- 樹脂の弾性率とポアソン比：各社の ISO 527 の代表値（PC：Makrolon 2405、PMMA：PLEXIGLAS 8N、PC/ABS：Bayblend T65 XF、PA6・POM・PBT：BASF Ultramid・Ultraform・Ultradur、ABS：Terluran GP-22、PP：Moplen HP500N）。ポアソン比は Professional Plastics の物性表
+
+## ツールの使い方
+
+### `tools/screenshots.py`
+
+```
+pip install playwright pillow && python -m playwright install chromium
+npm pack @fontsource/biz-udpgothic @fontsource/ibm-plex-mono  → 展開したフォルダを FONT_DIR（既定 fonts/）に置く
+python tools/screenshots.py [FONT_DIR]
+```
+
+- Python は 3.11 以上。スクリプトが一時的な HTTP サーバーを立ててページを開き、Google Fonts への要求を FONT_DIR のフォントで返す
+
+### `tools/make_og.py`・`tools/make_icons.py`
+
+```
+python tools/make_og.py [TTF のフォルダ]
+python tools/make_icons.py
+```
+
+- og.png は 1200×630、地の色 #1d5c96。字体は BIZ UDPゴシック（Windows に入っていれば指定は要らない）

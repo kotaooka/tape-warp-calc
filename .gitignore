@@ -1,0 +1,7 @@
+__pycache__/
+.env
+*.jks
+local.properties
+CLAUDE.local.md
+node_modules/
+fonts/

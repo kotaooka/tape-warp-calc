@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>両面テープの反り許容計算ツール｜GT7100・剥離応力・テープの伸び・隙間</title>
+<meta name="description" content="3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求める。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸び・剥離エネルギーと、圧着で隙間が閉じるかを判定し、反りの許容量と許容域の図を出す">
+<link rel="canonical" href="https://kotaooka.github.io/tape-warp-calc/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="QC Workbench">
+<meta property="og:title" content="両面テープの反り許容計算ツール｜GT7100・剥離応力・テープの伸び・隙間">
+<meta property="og:description" content="3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求める。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸び・剥離エネルギーと、圧着で隙間が閉じるかを判定し、反りの許容量と許容域の図を出す">
+<meta property="og:url" content="https://kotaooka.github.io/tape-warp-calc/">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:image" content="https://kotaooka.github.io/tape-warp-calc/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="両面テープの反り許容計算：反った板を貼ったあとにテープの端が伸びる横から見た図">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d5c96" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11161b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="反り許容計算">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<script>
+  try { const t = localStorage.getItem("qc-workbench-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }
+</script>
+<style>
+/* 字体・配色は QC Workbench の各ツールと共通（DESIGN.md）。レイアウト：上に総合判定、左に入力、右に図と結果。狭い画面では縦に積む */
+:root {
+  --bg: #eef1f4;
+  --surface: #ffffff;
+  --ink: #15212c;
+  --ink2: #475563;
+  --muted: #74818e;
+  --line: #d5dce3;
+  --grid: #e4e9ee;
+  --accent: #1d5c96;
+  --accent-ink: #ffffff;
+  --accent-weak: #e1ebf5;
+  --ok: #17703a; --ok-weak: #e2f2e7;
+  --warn: #8a5300; --warn-weak: #f8ecd9;
+  --ng: #ad2a22; --ng-weak: #f8e4e2;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #8c5bd6;
+  --f-ui: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "Consolas", monospace;
+  --r: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --surface: #19212a; --ink: #e6ecf2; --ink2: #a9b5c1; --muted: #7d8996;
+    --line: #2b3641; --grid: #253039; --accent: #6ba6df; --accent-ink: #0d1620; --accent-weak: #1c2f43;
+    --ok: #57c483; --ok-weak: #163222; --warn: #e3a84e; --warn-weak: #36280f; --ng: #f07a70; --ng-weak: #3a1c1a;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #a07ae0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #19212a; --ink: #e6ecf2; --ink2: #a9b5c1; --muted: #7d8996;
+  --line: #2b3641; --grid: #253039; --accent: #6ba6df; --accent-ink: #0d1620; --accent-weak: #1c2f43;
+  --ok: #57c483; --ok-weak: #163222; --warn: #e3a84e; --warn-weak: #36280f; --ng: #f07a70; --ng-weak: #3a1c1a;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #a07ae0; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.6; text-autospace: normal; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1120px; margin: 0 auto; padding: 12px 16px; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 1.15rem; margin: 0; letter-spacing: .02em; }
+.brand .std { font-size: .78rem; color: var(--muted); }
+.brand .home { font-size: .78rem; color: var(--muted); text-decoration: none; margin-right: -6px; }
+.brand .home:hover { color: var(--accent); text-decoration: underline; }
+.brand .crumb { font-size: .78rem; color: var(--muted); margin-right: -6px; }
+.brand .theme { margin-left: auto; }
+.lead { margin: 0; color: var(--ink2); font-size: .88rem; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+.panel { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .panel { grid-template-columns: minmax(0, 1fr); } }
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.box h2 { font-size: .95rem; margin: 0; }
+.hint { font-size: .8rem; color: var(--muted); margin: 0; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.field label { font-size: .8rem; color: var(--ink2); }
+.field label b, .pts b { font-family: var(--f-num); color: var(--ink); font-weight: 500; }
+input[type="text"], select { width: 100%; font: 500 .95rem var(--f-num); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+input.bad, select.bad { border-color: var(--ng); background: var(--ng-weak); }
+table.pts { border-collapse: collapse; width: 100%; font-size: .8rem; }
+table.pts th { font-weight: 400; color: var(--ink2); text-align: left; padding: 2px 6px 2px 0; }
+table.pts td { padding: 3px 0 3px 6px; width: 34%; }
+table.pts td input { padding: 5px 7px; font-size: .9rem; }
+table.pts th small { display: block; color: var(--muted); font-size: .72rem; line-height: 1.3; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: inherit; font-size: .85rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.seg button { border: 0; background: var(--bg); color: var(--ink2); font: inherit; font-size: .85rem; padding: 6px 12px; cursor: pointer; }
+.seg.full { display: grid; grid-template-columns: 1fr 1fr; }
+.seg.full button { padding: 7px 8px; line-height: 1.35; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.msg { border-radius: 6px; padding: 8px 10px; font-size: .88rem; }
+.msg.err { background: var(--ng-weak); color: var(--ng); }
+.msg.warn { background: var(--warn-weak); color: var(--warn); }
+.msg.info { background: var(--accent-weak); color: var(--ink); }
+.msgs { display: flex; flex-direction: column; gap: 6px; }
+.sub { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.figure { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
+.figure svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#mech svg { max-height: 380px; }
+.figure .hd { cursor: grab; }
+.figure.dragging, .figure.dragging .hd { cursor: grabbing; }
+#plot svg { cursor: ew-resize; }
+.slider { display: flex; flex-direction: column; gap: 6px; }
+.slider input[type="range"] { width: 100%; accent-color: var(--accent); }
+.readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.readout div { background: var(--bg); border-radius: 6px; padding: 6px 8px; min-width: 0; }
+.readout span { display: block; font-size: .72rem; color: var(--ink2); }
+.readout b { font: 500 1rem var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.readout small { font-size: .72rem; color: var(--muted); }
+table.res { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.res th { text-align: left; font-weight: 400; color: var(--ink2); padding: 5px 8px 5px 0; }
+table.res th small { display: block; color: var(--muted); font-size: .74rem; }
+table.res td { font-family: var(--f-num); font-variant-numeric: tabular-nums; padding: 5px 0; text-align: right; white-space: nowrap; }
+table.res td .u { color: var(--muted); font-size: .8rem; margin-left: 3px; }
+table.res tr + tr { border-top: 1px solid var(--grid); }
+.judge { display: inline-block; border-radius: 4px; padding: 0 6px; margin-left: 6px; font-family: var(--f-ui); font-size: .8rem; font-weight: 700; }
+.judge.ok { background: var(--ok-weak); color: var(--ok); }
+.judge.ng { background: var(--ng-weak); color: var(--ng); }
+.legend { display: flex; gap: 14px; font-size: .78rem; color: var(--ink2); flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; background: var(--c); }
+.legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5px); }
+footer { font-size: .78rem; color: var(--muted); }
+footer a { color: inherit; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--surface); padding: 8px 14px; border-radius: 999px; font-size: .85rem; }
+
+/* 支援リンク（DESIGN.md 4章）：本文の文字色を引き継ぎ、印刷では隠す */
+.support a { color: inherit; white-space: nowrap; }
+@media print { footer { display: none !important; } }
+.verdict { min-height: 76px; display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 12px 20px; align-items: center; }
+.verdict .mark { font: 700 1.05rem var(--f-ui); border-radius: 6px; padding: 10px 14px; white-space: nowrap; background: var(--bg); color: var(--muted); }
+.verdict .mark.ng { background: var(--ng-weak); color: var(--ng); }
+.verdict .mark.ok { background: var(--ok-weak); color: var(--ok); }
+.kpi span { display: block; font-size: .75rem; color: var(--ink2); }
+.kpi b { font: 500 1.35rem var(--f-num); font-variant-numeric: tabular-nums; }
+.kpi small { font-size: .78rem; color: var(--muted); margin-left: 3px; }
+@media (max-width: 760px) { .verdict { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 14px; } .verdict .mark { grid-column: 1 / -1; padding: 8px 12px; } .kpi b { font-size: 1.1rem; } .verdict .kpi.wide { grid-column: 1 / -1; } }
+.two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
+@media (max-width: 960px) { .two { grid-template-columns: minmax(0,1fr); } }
+.parts { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); gap: 8px 10px; align-items: center; font-size: .8rem; }
+.parts .h { color: var(--ink2); font-weight: 700; }
+.parts .l { color: var(--ink2); }
+.parts input, .parts select { padding: 9px 8px; font-size: .9rem; }
+.judge.na { background: var(--bg); color: var(--muted); }
+.note-un { font-size: .78rem; color: var(--warn); margin: 0; }
+#side svg { max-height: 260px; }
+.calc ul { margin: 0; padding-left: 1.2em; font-size: .8rem; color: var(--ink2); display: flex; flex-direction: column; gap: 4px; }
+.calc a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <a class="home" href="https://kotaooka.github.io/qc-workbench/" title="QC Workbench（ツール一覧）へ戻る">QC Workbench</a><span class="crumb" aria-hidden="true">›</span><h1>両面テープの反り許容計算</h1>
+      <span class="std">3M GT7100 ／ 弾性床上の梁</span>
+      <button class="btn theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="lead">3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求めます。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸びと、圧着で隙間が閉じるかを判定します。</p>
+  <div class="box verdict" id="verdict" aria-live="polite"></div>
+  <section class="panel">
+    <div class="col">
+      <div class="box">
+        <h2>テープ</h2>
+        <div class="fields">
+          <div class="field" style="grid-column:1/-1"><label for="tape">品番</label><select id="tape"></select></div>
+          <div class="field"><label for="cond">試験条件（剥離強さ）</label><select id="cond"></select></div>
+          <div class="field"><label for="sub">被着体</label><select id="sub"><option value="min">低い方</option><option value="paint">塗装板</option><option value="pvc">PVC板</option></select></div>
+          <div class="field"><label for="Et">フォームの弾性率 <b>E</b> [MPa]</label><input type="text" id="Et" inputmode="decimal"></div>
+        </div>
+        <p class="note-un">フォームの弾性率はGTの公式値ではありません。既定の1.0MPaは、同系のVHB（4941系）の3Mの値と論文の値から置いた目安です。実測か3Mに問い合わせた値で置き換えてください。弾性率は時間がたつと下がり（応力緩和）、温度が低いと上がります。</p>
+      </div>
+      <div class="box">
+        <h2>貼り方</h2>
+        <div class="fields">
+          <div class="field"><label for="L">貼る長さ <b>L</b> [mm]</label><input type="text" id="L" inputmode="decimal"></div>
+          <div class="field"><label for="b">テープ幅 <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
+        </div>
+        <p class="hint">反りの方向に沿って、幅bのテープを長さLの全体に貼るとみなします。板の幅いっぱいに貼るときは、bに板幅を入れてください。</p>
+        <div class="seg full" id="press" role="group" aria-label="圧着の方法"><button type="button" data-v="roller" aria-pressed="true">ローラー・手で圧着</button><button type="button" data-v="platen" aria-pressed="false">平板で挟んで圧着</button></div>
+        <div class="fields" id="pBox"><div class="field"><label for="p">圧着圧力 [kPa]</label><input type="text" id="p" inputmode="decimal"></div></div>
+        <p class="hint" id="pHint">3Mはテープに約100kPaが掛かるように押すことを勧めています。平板で挟むと板は平らになるので、隙間の判定はしません。</p>
+      </div>
+      <div class="box">
+        <h2>部品</h2>
+        <div class="parts" id="parts">
+          <span></span><span class="h">部品A</span><span class="h">部品B</span>
+          <span class="l">材質</span><select id="A_mat" aria-label="部品Aの材質"></select><select id="B_mat" aria-label="部品Bの材質"></select>
+          <span class="l">弾性率 [MPa]</span><input type="text" id="A_E" inputmode="decimal" aria-label="部品Aの弾性率"><input type="text" id="B_E" inputmode="decimal" aria-label="部品Bの弾性率">
+          <span class="l">ポアソン比</span><input type="text" id="A_nu" inputmode="decimal" aria-label="部品Aのポアソン比"><input type="text" id="B_nu" inputmode="decimal" aria-label="部品Bのポアソン比">
+          <span class="l">板厚 [mm]</span><input type="text" id="A_t" inputmode="decimal" aria-label="部品Aの板厚"><input type="text" id="B_t" inputmode="decimal" aria-label="部品Bの板厚">
+          <span class="l">板幅 [mm]</span><input type="text" id="A_B" inputmode="decimal" aria-label="部品Aの板幅"><input type="text" id="B_B" inputmode="decimal" aria-label="部品Bの板幅">
+          <span class="l">反り δ [mm]</span><input type="text" id="A_d" inputmode="decimal" aria-label="部品Aの反り"><input type="text" id="B_d" inputmode="decimal" aria-label="部品Bの反り">
+        </div>
+        <p class="hint">反りは、定盤に置いたとき長さLの中央が浮く量（弓なり量）です。2枚が中央で当たって両端に隙間ができる向き（剥がれにいちばん厳しい向き）で判定し、中央に隙間ができる向きと、同じ向きに反った場合も参考に出します。材質を選ぶと、23°Cの代表的な弾性率とポアソン比が入ります。</p>
+        <div class="row"><button class="btn" type="button" id="example">例を入れる</button><button class="btn" type="button" id="clear">入力を消す</button></div>
+      </div>
+      <div class="box">
+        <h2>許容値</h2>
+        <div class="fields">
+          <div class="field" style="grid-column:1/-1"><label for="allow">許容応力</label><select id="allow"></select></div>
+          <div class="field" id="sigBox"><label for="sigmaAllow">許容応力 [kPa]</label><input type="text" id="sigmaAllow" inputmode="decimal"></div>
+          <div class="field"><label for="epsAllow">許容ひずみ [%]（任意）</label><input type="text" id="epsAllow" inputmode="decimal" placeholder="例 50"></div>
+          <div class="field"><label for="sf">剥離の安全率</label><input type="text" id="sf" inputmode="decimal"></div>
+        </div>
+        <p class="hint">静荷重は3Mの目安（テープ57cm²で1kgを支える）、動荷重は3Mの短時間の力の目安です。反りの戻り力は貼っている間ずっと掛かるので、既定は静荷重です。これらはテープ全体の平均の目安で、ここでは端の最大値と比べるので、安全側の判定になります。</p>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="box">
+        <div class="row" style="justify-content:space-between">
+          <h2>横から見た図</h2>
+          <div class="seg" id="phase" role="group" aria-label="貼る流れ"><button type="button" data-v="0" aria-pressed="false">貼る前</button><button type="button" data-v="1" aria-pressed="false">圧着</button><button type="button" data-v="2" aria-pressed="true">離したあと</button></div>
+        </div>
+        <div class="figure" id="side"></div>
+        <div class="slider">
+          <input type="range" id="t" min="0" max="200" value="200" aria-label="貼る流れの位置">
+          <div class="row"><button class="btn" type="button" id="play">貼る流れを動かす</button><span class="hint" id="scaleNote"></span></div>
+        </div>
+        <div class="legend" id="sideLegend"></div>
+      </div>
+      <div class="box">
+        <h2>判定</h2>
+        <div class="msgs" id="msgs" aria-live="polite"></div>
+        <div id="res"></div>
+        <div class="row"><button class="btn" type="button" id="copy">結果をコピー（Excel用）</button></div>
+      </div>
+      <div class="two">
+        <div class="box"><h2>貼れる反りの範囲</h2><div class="figure" id="region"></div>
+          <div class="legend"><span style="--c:var(--ok)">両端が開く向き</span><span class="dash" style="--c:var(--s1)">同じ向き</span><span style="--c:var(--ng)">入れた反り</span></div>
+          <p class="hint">塗った範囲の中なら貼れます。2枚の反りは合計で効くので、片方を厳しくすれば、もう片方を緩められます。</p></div>
+        <div class="box"><h2>テープの伸びの分布</h2><div class="figure" id="dist"></div>
+          <div class="legend"><span style="--c:var(--s1)">伸び（+が引張）</span><span class="dash" style="--c:var(--ng)">許容応力の伸び</span><span class="dash" id="epsLegend" style="--c:var(--warn)" hidden>許容ひずみの伸び</span></div>
+          <p class="hint" id="distNote"></p></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="box calc">
+    <h2>計算のしかた</h2>
+    <p class="hint">2枚の板を、テープをばねとみなした弾性床でつないだ梁として扱います（Winkler床上の梁）。板の曲げ剛性は EI = E·B·t³ / (12(1-ν²))（幅の広い板の円筒曲げ）、テープのばね定数は k = (E<sub>テープ</sub> / h)·b です。反りは浅い円弧とみなし、曲率 κ = 8δ / L² にします。</p>
+    <ul>
+      <li>剥離：平らに貼ったあと手を離すと、2枚は元の曲率 κ<sub>A</sub> + κ<sub>B</sub> に戻ろうとし、テープが引き止めます。2枚の開き u(x) について u⁗ + 4β⁴u = 0、4β⁴ = k(1/EI<sub>A</sub> + 1/EI<sub>B</sub>) を、両端で曲げモーメントとせん断力が0の条件で解きます。端の伸び u<sub>端</sub>、ひずみ u<sub>端</sub>/h、応力 σ = (E<sub>テープ</sub>/h)·u<sub>端</sub>、剥離エネルギー G = ½·(E<sub>テープ</sub>/h)·u<sub>端</sub>² を出します。G は、180°剥離強さ P から求めた剥がれに要るエネルギー G<sub>c</sub> = 2P を安全率で割った値と比べます。</li>
+      <li>向き：2枚が中央で当たり両端が開く向きでは、離したあと端のテープが引っ張られます（これで判定します）。中央に隙間ができる向きでは、端のテープは押され、端から約 π/(2β) 内側に引張が出ます（長い板では端の値の約21%）。</li>
+      <li>隙間：最悪の隙間は δ<sub>A</sub> + δ<sub>B</sub> です。圧着圧力 p で閉じられる量を、中央が当たって両端が開く形の片持ち梁のたわみ p·b·(L/2)⁴/(8EI) の2枚分と、テープが押されて縮む量 p·h / E<sub>テープ</sub> の和とします。</li>
+      <li>反りの合計の上限：応力・ひずみ・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例するので、それぞれの許容値から上限を出し、いちばん小さいものを上限とします。</li>
+      <li>計算は貼った直後の弾性の値です。フォームは時間とともに応力が緩む（3MのTDS）ので、長い時間では戻り力は小さくなります。温度変化による伸び縮みの差、2方向の反りやねじれ、外から掛かる荷重は入れていません。</li>
+      <li>出典：品番・厚さ・180°剥離強さは <a href="https://multimedia.3m.com/mws/media/2427223O/3m-acrylic-foam-tape-gt7100-series-technical-data-sheet.pdf" target="_blank" rel="noopener">3M GT7100シリーズのTDS（2025年12月版）</a>、静荷重・動荷重の目安と圧着圧力はVHBテープのTDSと設計ガイドです。</li>
+    </ul>
+  </div>
+  <footer>
+    <a href="https://github.com/kotaooka/tape-warp-calc">GitHub</a> ・ MIT License<span class="support"> ・ <a href="https://buymeacoffee.com/kotaooka" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> 開発を応援する（Buy Me a Coffee）</a></span>
+  </footer>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="js/tape-data.js"></script>
+<script src="js/warp.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

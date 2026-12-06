@@ -1,0 +1,13 @@
+# push 時に両面テープの反り許容計算の検算テストを実行する
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 検算テスト
+        run: node tests/test.js

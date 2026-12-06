@@ -90,7 +90,7 @@ header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border
 .field label { font-size: .8rem; color: var(--ink2); }
 .field label b, .pts b { font-family: var(--f-num); color: var(--ink); font-weight: 500; }
 input[type="text"], select { width: 100%; font: 500 .95rem var(--f-num); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
-input.bad { border-color: var(--ng); background: var(--ng-weak); }
+input.bad, select.bad { border-color: var(--ng); background: var(--ng-weak); }
 table.pts { border-collapse: collapse; width: 100%; font-size: .8rem; }
 table.pts th { font-weight: 400; color: var(--ink2); text-align: left; padding: 2px 6px 2px 0; }
 table.pts td { padding: 3px 0 3px 6px; width: 34%; }
@@ -189,7 +189,7 @@ footer a { color: inherit; }
           <div class="field"><label for="sub">被着体</label><select id="sub"><option value="min">低い方</option><option value="paint">塗装板</option><option value="pvc">PVC板</option></select></div>
           <div class="field"><label for="Et">フォームの弾性率 <b>E</b> [MPa]</label><input type="text" id="Et" inputmode="decimal"></div>
         </div>
-        <p class="note-un">フォームの弾性率はGTの公式値ではありません。既定の1.0MPaは、同系のVHB（4941系）の3Mの値と論文の値から置いた目安です。実測か3Mに問い合わせた値で置き換えてください。時間とともに下がり、目安は1秒で2.4、10分で0.9、1日で0.45、30日で0.23MPaです。</p>
+        <p class="note-un">フォームの弾性率はGTの公式値ではありません。既定の1.0MPaは、同系のVHB（4941系）の3Mの値と論文の値から置いた目安です。実測か3Mに問い合わせた値で置き換えてください。弾性率は時間がたつと下がり（応力緩和）、温度が低いと上がります。</p>
       </div>
       <div class="box">
         <h2>貼り方</h2>
@@ -243,7 +243,7 @@ footer a { color: inherit; }
       </div>
       <div class="box">
         <h2>判定</h2>
-        <div class="msgs" id="msgs"></div>
+        <div class="msgs" id="msgs" aria-live="polite"></div>
         <div id="res"></div>
         <div class="row"><button class="btn" type="button" id="copy">結果をコピー（Excel用）</button></div>
       </div>
@@ -274,7 +274,7 @@ footer a { color: inherit; }
     <a href="https://github.com/kotaooka/tape-warp-calc">GitHub</a> ・ MIT License<span class="support"> ・ <a href="https://buymeacoffee.com/kotaooka" target="_blank" rel="noopener"><span aria-hidden="true">☕</span> 開発を応援する（Buy Me a Coffee）</a></span>
   </footer>
 </main>
-<div id="toast" hidden></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="js/tape-data.js"></script>
 <script src="js/warp.js"></script>

@@ -151,6 +151,16 @@ for (const [k, v] of [['L', 0], ['b', -1], ['Et', 'abc'], ['L', '']]) {
   truthy(`不正な入力 ${k}=${JSON.stringify(v)} はエラー`, r.error && r.bad && r.bad.includes(k));
 }
 truthy('テープ幅が板幅より広いとエラー', W.analyze({ ...base, b: 40 }).error);
+for (const [k, v] of [['Et', Infinity], ['L', '1e999'], ['sf', 'Infinity']]) {
+  const r = W.analyze({ ...base, [k]: v });
+  truthy(`有限でない入力 ${k}=${String(v)} はエラー`, r.error && r.bad && r.bad.includes(k));
+}
+truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, mat: 'XYZ' } }).bad || []).includes('A.mat'));
+{
+  const r = W.analyze({ ...base, allow: 'dynamic', p: 50, L: 30, A: { ...base.A, t: 5, d: 0.08 }, B: { ...base.B, t: 5, d: 0.01 } });
+  check('隙間が上限を決める例', r.S, r.limits.gap, 1e-12);
+  check('同じ向きの判定は図の帯（|δA−δB| ≤ S）と一致する', r.same.ok, r.ddiff <= r.S);
+}
 truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));
 
 // 8. 参考：Salmon ほか（3M）2013 PSTC の有限要素解析（ガラス 2440×1510×6.4 mm、反り 0.33 %（δ = 8.13 mm）、テープ 25 mm × 2.23 mm を周囲に貼り、フレームは剛体）。

@@ -58,6 +58,9 @@ python tests/make_expected.py
 - 剛体どうしは 1.1 mm 以上：4941・5925 の TDS
 - フォームの弾性率の目安：3M「VHB Tapes Technical Data」2011 p.7（4941 系 G = 0.3 MPa）、Salmon ほか 2013 PSTC Table 1（G23F の Prony 級数）、Hennage 2004 Fig. 4.3-1
 - 弾性床上の梁：M. Hetényi「Beams on Elastic Foundation」（半無限梁の端のモーメント）
+- 隙間の閉じられる量：等分布荷重を受ける片持ち梁の先端のたわみ qa⁴/(8EI)（材料力学の教科書の公式）に、テープの圧縮 p·h/E を足したもの
+- 剥離に要るエネルギー G_c = 2P：剥離角 θ の剥離試験のエネルギー解放率 G = P(1 − cos θ)（Kendall 1975）で θ = 180° としたもの
+- 樹脂の弾性率とポアソン比：各社の ISO 527 の代表値（PC：Makrolon 2405、PMMA：PLEXIGLAS 8N、PC/ABS：Bayblend T65 XF、PA6・POM・PBT：BASF Ultramid・Ultraform・Ultradur、ABS：Terluran GP-22、PP：Moplen HP500N）。ポアソン比は Professional Plastics の物性表
 
 ## ツールの使い方
 

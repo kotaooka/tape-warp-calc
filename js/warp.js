@@ -44,11 +44,13 @@
     return q * a ** 4 / 8 * (1 / EIA + 1 / EIB) + p * h / Et;
   }
 
-  const num = v => (v === '' || v === null || v === undefined) ? NaN : Number(v);
+  const num = v => { if (v === '' || v === null || v === undefined) return NaN; const n = Number(v); return Number.isFinite(n) ? n : NaN; };
 
   function part(inp, key, bad) {
     const P = inp[key] || {};
-    const mat = MATERIALS.find(m => m.id === P.mat) || MATERIALS.find(m => m.id === 'custom');
+    const found = MATERIALS.find(m => m.id === P.mat);
+    if (!found) bad.push(`${key}.mat`);
+    const mat = found || MATERIALS.find(m => m.id === 'custom');
     let E = mat.E, nu = mat.nu;
     if (mat.id === 'custom') {
       E = num(P.E); nu = num(P.nu);
@@ -121,7 +123,7 @@
     };
     const ok = Object.values(checks).every(c => c.ok !== false);
     const sr = resp(ddiff);
-    const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf };
+    const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf * (1 + 1e-12) && (platen || ddiff <= closure * (1 + 1e-12)) };
 
     const N = 121;
     const dist = Array.from({ length: N }, (_, i) => {

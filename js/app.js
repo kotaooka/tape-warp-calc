@@ -7,6 +7,7 @@
     if (!Number.isFinite(v)) return '―';
     if (v === 0) return '0';
     const a = Math.abs(v), e = Math.floor(Math.log10(a));
+    if (a < 1e-4 || a >= 1e9) return v.toExponential(Math.max(0, d - 1)).replace('e+', 'e');
     const dec = Math.max(0, d - 1 - e);
     return v.toLocaleString('ja-JP', { minimumFractionDigits: Math.min(dec, 6), maximumFractionDigits: Math.min(dec, 6) });
   };
@@ -15,7 +16,8 @@
   function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2200); }
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const KEY = 'tape-warp-calc-inputs';
-  const num = s => String(s ?? '').trim().replace(/[０-９．－]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/,/g, '');
+  const NUM_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
+  const num = s => { const v = String(s ?? '').trim().replace(/[０-９．－＋ｅＥ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); return v === '' || NUM_RE.test(v) ? v : 'x'; };
 
   const TEXT = ['Et', 'L', 'b', 'p', 'sigmaAllow', 'epsAllow', 'sf'];
   const PART = ['E', 'nu', 't', 'B', 'd'];
@@ -45,7 +47,9 @@
     }
   }
   function fill() {
-    ['tape', 'cond', 'sub', 'allow', 'A_mat', 'B_mat'].forEach(k => { $(k).value = st[k]; });
+    const def = fromExample();
+    ['tape', 'cond', 'sub', 'allow', 'A_mat', 'B_mat'].forEach(k => { $(k).value = st[k]; if ($(k).value !== st[k]) { st[k] = def[k]; $(k).value = st[k]; } });
+    if (!['roller', 'platen'].includes(st.press)) st.press = def.press;
     TEXT.forEach(k => { $(k).value = st[k] ?? ''; });
     for (const P of ['A', 'B']) { PART.forEach(k => { $(`${P}_${k}`).value = st[`${P}_${k}`] ?? ''; }); syncMat(P); }
     syncControls();
@@ -88,6 +92,7 @@
 
   let res = null, t = 2, raf = 0;
   const FIELD_OF = k => k.replace('.', '_');
+  const SOFT = 4;
   const BAD_TEXT = {
     tape: '品番', cond: '試験条件', Et: 'フォームの弾性率', L: '貼る長さ', b: 'テープ幅（板幅以下の正の値）', p: '圧着圧力', sf: '剥離の安全率（1以上）',
     sigmaAllow: '許容応力', epsAllow: '許容ひずみ', 'A.t': '部品Aの板厚', 'A.B': '部品Aの板幅', 'A.d': '部品Aの反り（0以上）', 'A.E': '部品Aの弾性率', 'A.nu': '部品Aのポアソン比（0以上0.5未満）',
@@ -108,10 +113,10 @@
 
   let copyRows = [];
   function renderResults() {
-    document.querySelectorAll('main input.bad, main select.bad').forEach(el => el.classList.remove('bad'));
+    document.querySelectorAll('main input.bad, main select.bad').forEach(el => { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); });
     const msgs = [];
     if (res.error) {
-      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) el.classList.add('bad'); });
+      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) { el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); } });
       const list = (res.bad || []).map(k => BAD_TEXT[k] || k);
       msgs.push(`<div class="msg err">× ${esc(res.error)}${list.length ? `（${esc([...new Set(list)].join('、'))}）` : ''}</div>`);
       $('msgs').innerHTML = msgs.join(''); $('res').innerHTML = ''; copyRows = [];
@@ -119,8 +124,8 @@
     }
     const L = res.L;
     if (Math.max(res.A.d, res.B.d) / L > 0.01) msgs.push('<div class="msg warn">! 反りが長さの1%を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。</div>');
-    if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push('<div class="msg info">3Mは、曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。</div>');
-    if (res.betaL < 2) msgs.push('<div class="msg info">テープが板に比べて柔らかく、離したあと板はほとんど元の反りに戻ります（βL = ' + esc(sig(res.betaL, 2)) + '）。テープは全体がほぼ同じように伸びます。</div>');
+    if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push('<div class="msg info">3Mは、金属やガラスのような曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。相手を剛体とみなすときの目安にしてください。</div>');
+    if (res.betaL < SOFT) msgs.push('<div class="msg info">テープが板に比べて柔らかく、離したあと板は元の反りの近くまで戻り、テープは全体が伸び縮みします（βL = ' + esc(sig(res.betaL, 2)) + '）。</div>');
     $('msgs').innerHTML = msgs.join('');
     const mark = c => c.ok === null ? '<span class="judge na">― 判定なし</span>' : c.ok ? `<span class="judge ok">○ ${esc(times(c.ratio))}</span>` : `<span class="judge ng">✕ ${esc(times(c.ratio))}</span>`;
     const C = res.checks;
@@ -140,7 +145,7 @@
       ['項目', '値', '単位', '許容', '判定'],
       ['品番', res.tape.id, '', '', ''], ['テープ厚 h', res.h, 'mm', '', ''], ['貼る長さ L', L, 'mm', '', ''], ['テープ幅 b', res.b, 'mm', '', ''],
       ['部品Aの反り', res.A.d, 'mm', '', ''], ['部品Bの反り', res.B.d, 'mm', '', ''],
-      ['反りの合計の上限 S', res.S, 'mm', '', res.ok ? '○' : '✕'],
+      ['反りの合計の上限 S', res.S, 'mm', '', ''],
       ['端の伸び', res.uEnd * 1000, 'µm', '', ''],
       ['端の応力', res.sigma * 1000, 'kPa', res.sigAllow * 1000, C.sigma.ok ? '○' : '✕'],
       ['端のひずみ', res.eps * 100, '%', res.epsAllow === null ? '' : res.epsAllow * 100, C.eps.ok === null ? '' : C.eps.ok ? '○' : '✕'],
@@ -159,15 +164,16 @@
   function drawSide() {
     const el = $('side');
     document.querySelectorAll('#phase button').forEach(b => b.setAttribute('aria-pressed', String(Math.round(t) === +b.dataset.v)));
+    $('t').setAttribute('aria-valuetext', t < 0.5 ? '貼る前' : t < 1.5 ? '圧着' : '離したあと');
     if (res.error) { el.innerHTML = ''; $('scaleNote').textContent = ''; $('sideLegend').innerHTML = ''; return; }
     const Wd = 640, H = 240, x0 = 40, x1 = Wd - 40, L = res.L, s = (x1 - x0) / L, cy = 124;
     const sx = x => x0 + (x + L / 2) * s;
-    const dsum = Math.max(res.dsum, 1e-9);
-    const Xw = nice(40 / (dsum * s));
-    const umax = Math.max(...res.dist.map(d => Math.abs(d.u)), 1e-12);
-    const Xu = nice(26 / (umax * s));
+    const hasWarp = res.dsum > 0;
+    const Xw = hasWarp ? nice(40 / (res.dsum * s)) : 1;
+    const umax = Math.max(...res.dist.map(d => Math.abs(d.u)));
+    const Xu = umax > 0 ? nice(26 / (umax * s)) : 1;
     const tmax = Math.max(res.A.t, res.B.t, res.h);
-    const Xt = Math.max(1, nice(22 / (tmax * s)));
+    const Xt = nice(22 / (tmax * s));
     const tA = Math.max(3, res.A.t * s * Xt), tB = Math.max(3, res.B.t * s * Xt), tp = Math.max(3, res.h * s * Xt);
     const fA = res.A.rigid ? 0 : (1 / res.EIA) / (1 / res.EIA + 1 / res.EIB), fB = 1 - fA;
     const pre = Math.max(0, 1 - Math.min(t, 1)), rel = Math.max(0, t - 1);
@@ -197,7 +203,11 @@
     g += `<text x="${x0}" y="${H - 8}" font-family="BIZ UDPGothic" font-size="11" fill="var(--muted)">${t < 0.5 ? '貼る前' : t < 1.5 ? '圧着' : '離したあと'}</text>`;
     g += '</svg>';
     el.innerHTML = g;
-    $('scaleNote').textContent = `反りは×${Xw.toLocaleString('ja-JP')}、テープの伸びは×${Xu.toLocaleString('ja-JP')}${Xt > 1 ? `、厚さは×${Xt.toLocaleString('ja-JP')}` : ''}に誇張して描いています`;
+    const fx = v => `×${v.toLocaleString('ja-JP', { maximumFractionDigits: 6 })}`;
+    const parts = [];
+    if (hasWarp) parts.push(`反り ${fx(Xw)}`, `テープの伸び ${fx(Xu)}`);
+    if (Xt !== 1) parts.push(`厚さ ${fx(Xt)}`);
+    $('scaleNote').textContent = parts.length ? `縦の向きの倍率（長さに対して）：${parts.join('、')}` : '縦横とも同じ縮尺で描いています';
     const mat = P => res[P].rigid ? '剛体' : `${res[P].mat.id === 'custom' ? '任意' : res[P].mat.id} ${plain(res[P].t)} mm`;
     $('sideLegend').innerHTML = `<span style="--c:var(--ink2)">部品A（${esc(mat('A'))}）</span><span style="--c:var(--muted)">部品B（${esc(mat('B'))}）</span><span style="--c:var(--ok)">テープ（${esc(res.tape.id)}）</span><span style="--c:var(--ng)">許容応力を超えた所</span>`;
   }
@@ -248,14 +258,14 @@
     const sx = x => m.l + (x + L / 2) / L * (Wd - m.l - m.r), sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
     const xs = [-L / 2, -L / 4, 0, L / 4, L / 2], ys = []; for (let v = y0; v <= y1 + st * 1e-6; v += st) ys.push(+v.toPrecision(12));
     let g = `<svg viewBox="0 0 ${Wd} ${H}" font-family="IBM Plex Mono" font-size="10" role="img" aria-label="テープの伸びの分布">`;
-    g += axes(Wd, H, m, xs, ys, '位置 x [mm]（中央が0）', 'テープの伸び [µm]', sx, sy, v => sig(v, 2), tickFmt(st));
+    g += axes(Wd, H, m, xs, ys, '位置 x [mm]（中央が0）', 'テープの伸び [µm]', sx, sy, v => plain(+v.toPrecision(6)), tickFmt(st));
     g += `<line x1="${m.l}" y1="${sy(0)}" x2="${Wd - m.r}" y2="${sy(0)}" stroke="var(--muted)"/>`;
     if (ua <= y1) g += `<line x1="${m.l}" y1="${sy(ua)}" x2="${Wd - m.r}" y2="${sy(ua)}" stroke="var(--ng)" stroke-dasharray="4 3"/>`;
     if (ue !== null && ue <= y1) g += `<line x1="${m.l}" y1="${sy(ue)}" x2="${Wd - m.r}" y2="${sy(ue)}" stroke="var(--warn)" stroke-dasharray="2 3"/>`;
     g += `<polyline fill="none" stroke="var(--s1)" stroke-width="2" points="${D.map(d => `${sx(d.x).toFixed(1)},${sy(d.u).toFixed(1)}`).join(' ')}"/>`;
     el.innerHTML = g + '</svg>';
     $('epsLegend').hidden = ue === null;
-    $('distNote').textContent = res.betaL >= 4
+    $('distNote').textContent = res.betaL >= SOFT
       ? `端から約${sig(Math.PI / (2 * res.beta), 2)}mm（π/(2β)）の範囲に引張が集まり、その内側は少し圧縮になります。中ほどはほとんど伸びません。`
       : 'テープが板に比べて柔らかいので、テープ全体が伸び縮みします。';
   }

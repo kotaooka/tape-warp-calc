@@ -81,7 +81,7 @@
 | 動荷重の許容応力 | 85 kPa | 同上 |
 | 圧着圧力 | 100 kPa | 3M VHB Tape 4941のTDS（2022年10月版）p.3 |
 | フォームの弾性率 | 1.0 MPa | **GTの公式値ではありません。** 3M「VHB Tapes Technical Data」（2011）の4941系のせん断弾性率 0.3 MPa（25°C・1Hz）から E ≈ 3G、Salmon ほか（3M）2013 PSTC、Hennage 2004（Virginia Tech 修士論文）の値から置いた目安です |
-| 樹脂の弾性率・ポアソン比 | 23°Cの代表値 | 各材料メーカーの ISO 527 のデータ（Makrolon 2405、PLEXIGLAS 8N、Bayblend T65 XF、Terluran GP-22、Moplen HP500N、BASF の Ultramid・Ultraform・Ultradur など）、ポアソン比は Professional Plastics の物性表 |
+| 樹脂の弾性率・ポアソン比 | 23°Cの代表値 | 弾性率は各材料メーカーの ISO 527 のデータ（品番は docs/development.md）。ポアソン比は Professional Plastics の物性表と Evonik の PLEXIGLAS の資料。PBT・PP・硬質PVC・PC/ABSのポアソン比は出典の無い一般的な値です |
 
 ## 使うときの注意
 
@@ -94,7 +94,7 @@
 
 ## 計算の検証
 
-計算は外部ライブラリを使わずに実装し、検算テスト（315件）を付けています（push のたびに GitHub Actions で実行）。
+計算は外部ライブラリを使わずに実装し、検算テスト（316件）を付けています（push のたびに GitHub Actions で実行）。
 
 - TDSの表の値（12品番の厚さ、180°剥離強さ10条件、せん断強さ6条件の計204値）を、PDFから別に写した値と照合
 - 2枚の板の伸びの分布を、このツールのコードを使わずに Python（scipy の `solve_bvp`）で、2本の梁の4階の微分方程式を別々に解いた値と照合（4つの組み合わせ、βL = 1.9〜14.6、各6点と、相手が剛体の2つ）。最大の相対差は 1.0×10⁻¹⁰

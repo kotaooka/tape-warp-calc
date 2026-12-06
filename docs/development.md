@@ -60,7 +60,21 @@ python tests/make_expected.py
 - 弾性床上の梁：M. Hetényi「Beams on Elastic Foundation」（半無限梁の端のモーメント）
 - 隙間の閉じられる量：等分布荷重を受ける片持ち梁の先端のたわみ qa⁴/(8EI)（材料力学の教科書の公式）に、テープの圧縮 p·h/E を足したもの
 - 剥離に要るエネルギー G_c = 2P：剥離角 θ の剥離試験のエネルギー解放率 G = P(1 − cos θ)（Kendall 1975）で θ = 180° としたもの
-- 樹脂の弾性率とポアソン比：各社の ISO 527 の代表値（PC：Makrolon 2405、PMMA：PLEXIGLAS 8N、PC/ABS：Bayblend T65 XF、PA6・POM・PBT：BASF Ultramid・Ultraform・Ultradur、ABS：Terluran GP-22、PP：Moplen HP500N）。ポアソン比は Professional Plastics の物性表
+- 樹脂の弾性率（ISO 527、23°C）：
+  - PC 2400：Covestro Makrolon 2405（https://protolabs.com/media/t1on53hr/makrolon-2405.pdf）
+  - PMMA 3300：Röhm PLEXIGLAS 8N（https://www.ledil.com/wp-content/uploads/2020/09/PLEXIGLAS®-8N.pdf）
+  - PC/ABS 2350：Covestro Bayblend T65 XF（https://www.protolabs.com/media/y5hnhojw/bayblend_t65_xf_iso_en.pdf）
+  - PA6 1200（吸湿後）：BASF Ultramid B3S、Produkt Information 09/2016 p.2（https://okw.com/de/media/befe7b10-0fdb-11e3-959e-0050568225d7）
+  - POM 2700：BASF Ultraform N2320 003 LEV AT（https://download.basf.com/p1/8a8082587fd4b608017fd63bc2aa5329/en/ULTRAFORM%25C2%25AE_N2320_003_LEV_AT）
+  - PBT 2500：BASF Ultradur B 4500（https://download.basf.com/p1/8a8081c57fd4b609017fd66449853d71/en/ULTRADUR%25C2%25AE_B4500）
+  - ABS 2300：INEOS Styrolution Terluran GP-22（https://protolabs.com/media/wyxjrany/terluran-gp-22.pdf）
+  - PP 1400：LyondellBasell Moplen HP500N（販売店の資料：https://juyuans.com/wp-content/uploads/2024/06/PP-HP500N_TDS.pdf）
+  - PS 3300：INEOS Styrolution PS 158N/L（販売店に置かれた写し：https://sushengpolymer.com/media/pdf/6F389a_Styrolution-PS-158N-L.pdf）
+  - 硬質 PVC 3000：Röchling Trovidur EC N（https://www.roechling.com/fileadmin/assets/Technisches%20Datenblatt%20Trovidur%C2%AE%20EC%20N%20wei%C3%9F%20590993%20DE.pdf）
+- 樹脂のポアソン比：
+  - PC 0.37・ABS 0.35・PA6 0.39・POM 0.35・PS 0.35：Professional Plastics「Mechanical Properties of Plastic Materials」（https://www.professionalplastics.com/professionalplastics/content/downloads/MechanicalPropertiesofPlastics.pdf）
+  - PMMA 0.37：Evonik PLEXIGLAS GS/XT Technical Information 2011 p.4
+  - PBT 0.39・PP 0.42・硬質 PVC 0.38・PC/ABS 0.37：出典の無い一般的な値。曲げ剛性への影響は 1/(1−ν²) で数 % 以内
 
 ## ツールの使い方
 

@@ -77,9 +77,9 @@
 | 値 | 既定 | 出典 |
 |---|---|---|
 | 品番・厚さ・180°剥離強さ・せん断強さ | TDSの表 | [3M Acrylic Foam Tape GT7100 Series Technical Data Sheet（2025年12月版）](https://multimedia.3m.com/mws/media/2427223O/3m-acrylic-foam-tape-gt7100-series-technical-data-sheet.pdf) |
-| 静荷重の許容応力 | 1.7 kPa（テープ57cm²で1kg） | VHBテープ（4941・5925）のTDS「Design Considerations」 |
+| 静荷重の許容応力 | 1.7 kPa（テープ57cm²で1kg） | 3M VHB Tape 4941のTDS（2022年10月版）p.4 |
 | 動荷重の許容応力 | 85 kPa | 同上 |
-| 圧着圧力 | 100 kPa | 3M VHB Tape Design Guide、5925のTDS |
+| 圧着圧力 | 100 kPa | 3M VHB Tape 4941のTDS（2022年10月版）p.3 |
 | フォームの弾性率 | 1.0 MPa | **GTの公式値ではありません。** 3M「VHB Tapes Technical Data」（2011）の4941系のせん断弾性率 0.3 MPa（25°C・1Hz）から E ≈ 3G、Salmon ほか（3M）2013 PSTC、Hennage 2004（Virginia Tech 修士論文）の値から置いた目安です |
 | 樹脂の弾性率・ポアソン比 | 23°Cの代表値 | 各材料メーカーの ISO 527 のデータ（Makrolon 2405、PLEXIGLAS 8N、Bayblend T65 XF、Terluran GP-22、Moplen HP500N、BASF の Ultramid・Ultraform・Ultradur など）、ポアソン比は Professional Plastics の物性表 |
 

@@ -161,6 +161,7 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   check('隙間が上限を決める例', r.S, r.limits.gap, 1e-12);
   check('同じ向きの判定は図の帯（|δA−δB| ≤ S）と一致する', r.same.ok, r.ddiff <= r.S);
 }
+truthy('PA6 は BASF Ultramid B3S の吸湿後の値 1200 MPa（Produkt Information 09/2016 p.2）', W.MATERIALS.find(m => m.id === 'PA6' && m.E === 1200));
 truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));
 
 // 8. 参考：Salmon ほか（3M）2013 PSTC の有限要素解析（ガラス 2440×1510×6.4 mm、反り 0.33 %（δ = 8.13 mm）、テープ 25 mm × 2.23 mm を周囲に貼り、フレームは剛体）。

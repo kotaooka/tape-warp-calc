@@ -44,7 +44,7 @@
     { id: 'PC', name: 'PC', E: 2400, nu: 0.37 },
     { id: 'PMMA', name: 'PMMA（アクリル）', E: 3300, nu: 0.37 },
     { id: 'PCABS', name: 'PC/ABS', E: 2350, nu: 0.37 },
-    { id: 'PA6', name: 'PA6（吸湿後）', E: 1000, nu: 0.39 },
+    { id: 'PA6', name: 'PA6（吸湿後）', E: 1200, nu: 0.39 },
     { id: 'POM', name: 'POM', E: 2700, nu: 0.35 },
     { id: 'PS', name: 'PS', E: 3300, nu: 0.35 },
     { id: 'PVC', name: 'PVC（硬質）', E: 3000, nu: 0.38 },

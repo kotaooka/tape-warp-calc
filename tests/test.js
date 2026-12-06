@@ -78,6 +78,17 @@ for (const [EI, k, L] of [[50000, 15, 400], [2e6, 5, 3000], [800, 30, 200]]) {
   check(`半無限梁 βL=${(beta * L).toFixed(0)} β`, r.beta, beta, 1e-12);
   // 同じ式のたわみ u(y) ∝ e^(−βy)(cos βy − sin βy) は βy = π/2 で最小 −e^(−π/2) 倍（中央に隙間ができる向きの、内側の引張の最大）
   check(`半無限梁 βL=${(beta * L).toFixed(0)} 内側の最小`, r.uMin, -Math.exp(-Math.PI / 2) * kappa0 / (2 * beta * beta), 1e-5);
+  // 端の引張の合計：∫₀^{π/(4β)} e^(−βy)(cos βy − sin βy) dy = e^(−π/4)·sin(π/4)/β なので、片端の引張域の伸びの積分は κ0/(2β³)·e^(−π/4)·sin(π/4)、長さは π/(4β)
+  check(`半無限梁 βL=${(beta * L).toFixed(0)} 片端の引張域の長さ`, r.tensionLen, Math.PI / (4 * beta), 1e-6);
+  check(`半無限梁 βL=${(beta * L).toFixed(0)} 片端の伸びの積分`, r.tensionInt, kappa0 / (2 * beta ** 3) * Math.exp(-Math.PI / 4) * Math.SQRT1_2, 1e-5);
+}
+// 外から力が掛からないので、テープの引張の合計と圧縮の合計はつり合う（伸びの全長の積分が 0）
+for (const [EIA, EIB, k, L] of [[5e4, 8e4, 15, 150], [800, Infinity, 2, 60], [3e5, 3e5, 40, 1000]]) {
+  const r = W.springback({ EIA, EIB, k, L, kappa0: 1e-4 });
+  const N = 200000; let tot = 0, abs = 0;
+  for (let i = 0; i <= N; i++) { const x = -L / 2 + L * i / N, w = (i === 0 || i === N) ? 0.5 : 1; tot += w * r.u(x); abs += w * Math.abs(r.u(x)); }
+  truthy(`引張と圧縮がつり合う βL=${(r.beta * L).toFixed(1)}`, Math.abs(tot) / abs < 1e-6);
+  truthy(`引張域の積分は正 βL=${(r.beta * L).toFixed(1)}`, r.tensionInt > 0 && r.tensionLen > 0 && r.tensionLen < L / 2);
 }
 {
   const r = W.springback({ EIA: 1e5, EIB: 1e5, k: 200, L: 5000, kappa0: 1e-4 });
@@ -160,6 +171,12 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   const r = W.analyze({ ...base, allow: 'dynamic', p: 50, L: 30, A: { ...base.A, t: 5, d: 0.08 }, B: { ...base.B, t: 5, d: 0.01 } });
   check('隙間が上限を決める例', r.S, r.limits.gap, 1e-12);
   check('同じ向きの判定は図の帯（|δA−δB| ≤ S）と一致する', r.same.ok, r.ddiff <= r.S);
+}
+{
+  const r = W.analyze(base);
+  check('片端の引張の合計 = k_s·b·(伸びの積分)', r.force, r.ks * r.b * r.tensionInt, 1e-12);
+  check('端の線荷重 = 端の応力 × b', r.lineLoad, r.sigma * r.b, 1e-12);
+  check('上限 S のときの片端の引張は反りの合計に比例', r.forceAtS, r.force * r.S / r.dsum, 1e-12);
 }
 truthy('PA6 は BASF Ultramid B3S の吸湿後の値 1200 MPa（Produkt Information 09/2016 p.2）', W.MATERIALS.find(m => m.id === 'PA6' && m.E === 1200));
 truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));

@@ -132,6 +132,7 @@
     const kPa = v => sig(v * 1000);
     const rows = [
       ['端の応力', `許容 ${plain(+(res.sigAllow * 1000).toPrecision(12))} kPa`, kPa(res.sigma), 'kPa', C.sigma],
+      ['端の引張の合計（片端）', `端から${sig(res.tensionLen, 2)} mmの範囲の合計。端の線荷重 ${sig(res.lineLoad)} N/mm、上限Sのとき ${sig(res.forceAtS)} N`, sig(res.force), 'N', { ok: null }],
       [`端のひずみ（伸び ${sig(res.uEnd * 1000)} µm）`, res.epsAllow === null ? '許容ひずみ未入力' : `許容 ${plain(+(res.epsAllow * 100).toPrecision(12))} %`, sig(res.eps * 100), '%', C.eps],
       ['剥離エネルギー', `許容 ${sig(res.Gc / res.sf * 1000)} J/m²（剥離強さ ${plain(res.peel)} N/cm × 2 ÷ 安全率 ${plain(res.sf)}）`, sig(res.G * 1000), 'J/m²', C.G],
       res.platen ? ['隙間', '平板で挟むので判定しません', sig(res.dsum), 'mm', C.gap] : ['隙間（圧着で閉じるか）', `閉じられる量 ${sig(res.closure)} mm`, sig(res.dsum), 'mm', C.gap]
@@ -148,6 +149,8 @@
       ['反りの合計の上限 S', res.S, 'mm', '', ''],
       ['端の伸び', res.uEnd * 1000, 'µm', '', ''],
       ['端の応力', res.sigma * 1000, 'kPa', res.sigAllow * 1000, C.sigma.ok ? '○' : '✕'],
+      ['端の引張の合計（片端）', res.force, 'N', '', ''],
+      ['端の線荷重', res.lineLoad, 'N/mm', '', ''],
       ['端のひずみ', res.eps * 100, '%', res.epsAllow === null ? '' : res.epsAllow * 100, C.eps.ok === null ? '' : C.eps.ok ? '○' : '✕'],
       ['剥離エネルギー', res.G * 1000, 'J/m²', res.Gc / res.sf * 1000, C.G.ok ? '○' : '✕'],
       ['隙間', res.dsum, 'mm', res.platen ? '' : res.closure, C.gap.ok === null ? '' : C.gap.ok ? '○' : '✕']

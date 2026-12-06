@@ -36,7 +36,16 @@
     let a = h * Math.max(0, best - 1) / M, c2 = h * Math.min(M, best + 1) / M;
     for (let i = 0; i < 80; i++) { const m1 = a + (c2 - a) / 3, m2 = c2 - (c2 - a) / 3; if (u(m1) < u(m2)) c2 = m2; else a = m1; }
     lo = (a + c2) / 2;
-    return { beta, uEnd: u(h), u, uMin: Math.min(bu, u(lo)), xMin: lo };
+    let z = 0;
+    if (u(h) > 0) {
+      let prev = h;
+      for (let i = M - 1; i >= 0; i--) { const x = h * i / M; if (u(x) <= 0) { let p = x, q = prev; for (let j = 0; j < 80; j++) { const m = (p + q) / 2; if (u(m) <= 0) p = m; else q = m; } z = (p + q) / 2; break; } prev = x; }
+    }
+    const n = 2000, dz = (h - z) / n;
+    let integ = u(z) + u(h);
+    for (let i = 1; i < n; i++) integ += (i % 2 ? 4 : 2) * u(z + i * dz);
+    integ *= dz / 3;
+    return { beta, uEnd: u(h), u, uMin: Math.min(bu, u(lo)), xMin: lo, tensionLen: h - z, tensionInt: u(h) > 0 ? integ : 0 };
   }
 
   function gapClosure({ p, b, L, EIA, EIB, h, Et }) {
@@ -137,6 +146,8 @@
       peel: peelSub, Gc, sigAllow, epsAllow, sf,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
       uMin: unit.uMin * dsum, xMin: unit.xMin,
+      tensionLen: unit.tensionLen, tensionInt: unit.tensionInt * dsum,
+      force: ks * b * unit.tensionInt * dsum, lineLoad: r.sigma * b, forceAtS: ks * b * unit.tensionInt * S,
       center: { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
       closure, limits, S, checks, ok, same, dist,
       platen, A, B, L, b, p

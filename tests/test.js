@@ -76,6 +76,8 @@ for (const [EI, k, L] of [[50000, 15, 400], [2e6, 5, 3000], [800, 30, 200]]) {
   truthy(`βL=${(beta * L).toFixed(0)} が十分大きい`, beta * L > 20);
   check(`半無限梁 βL=${(beta * L).toFixed(0)} 端の伸び`, r.uEnd, kappa0 / (2 * beta * beta), 1e-6);
   check(`半無限梁 βL=${(beta * L).toFixed(0)} β`, r.beta, beta, 1e-12);
+  // 同じ式のたわみ u(y) ∝ e^(−βy)(cos βy − sin βy) は βy = π/2 で最小 −e^(−π/2) 倍（中央に隙間ができる向きの、内側の引張の最大）
+  check(`半無限梁 βL=${(beta * L).toFixed(0)} 内側の最小`, r.uMin, -Math.exp(-Math.PI / 2) * kappa0 / (2 * beta * beta), 1e-5);
 }
 {
   const r = W.springback({ EIA: 1e5, EIB: 1e5, k: 200, L: 5000, kappa0: 1e-4 });
@@ -116,6 +118,8 @@ const base = W.EXAMPLE;
   check('剥離エネルギーは ○', r.checks.G.ok, true);
   const same = W.analyze({ ...base, A: { ...base.A }, B: { ...base.B } }).same;
   check('同じ向きは反りの差で計算', same.sigma / r.sigma, 0.1 / 0.5, 1e-9);
+  check('中央に隙間ができる向きの引張 = 内側の最小の伸び × E/h', r.center.sigma, -r.uMin * (1.0 / 0.8), 1e-12);
+  truthy('中央に隙間ができる向きの引張は、両端が開く向きより小さい', r.center.sigma < r.sigma);
 }
 {
   const r = W.analyze({ ...base, A: { ...base.A, d: 0.03 }, B: { ...base.B, d: 0.02 } });
@@ -149,9 +153,20 @@ for (const [k, v] of [['L', 0], ['b', -1], ['Et', 'abc'], ['L', '']]) {
 truthy('テープ幅が板幅より広いとエラー', W.analyze({ ...base, b: 40 }).error);
 truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));
 
+// 8. 参考：Salmon ほか（3M）2013 PSTC の有限要素解析（ガラス 2440×1510×6.4 mm、反り 0.33 %（δ = 8.13 mm）、テープ 25 mm × 2.23 mm を周囲に貼り、フレームは剛体）。
+//    論文は 3 次元・額縁貼りで、最大の引張 48 kPa は短辺の帯の内縁に出る。この 1 次元のモデルでは形が違うので一致はしない。
+//    ガラス E = 72 GPa・ν = 0.22（論文に記載なし。一般的な値）、テープ E = 1.5 MPa、長辺の 2 本を b = 50 mm として、桁が合うことだけを見る
+{
+  const r = W.springback({ EIA: W.flexural(72000, 0.22, 1510, 6.4), EIB: Infinity, k: 1.5 / 2.23 * 50, L: 2440, kappa0: 8 * 8.13 / 2440 ** 2 });
+  const sigEnd = 1.5 / 2.23 * r.uEnd * 1000, sigIn = -1.5 / 2.23 * r.uMin * 1000;
+  truthy(`Salmon の例：端 ${sigEnd.toFixed(0)} kPa は論文の 48 kPa と同じ桁（0.5〜2 倍）`, sigEnd > 24 && sigEnd < 96);
+  global.SALMON = { sigEnd, sigIn };
+}
+
 if (fails.length) {
   console.log(fails.join('\n'));
   console.log(`\n${fails.length} / ${n} 件が不一致`);
   process.exit(1);
 }
 console.log(`${n} 件すべて一致（TDS の値 ${tdsN} 件、scipy との最大の相対差 ${maxRel.toExponential(1)}）`);
+console.log(`参考：Salmon ほか 2013 の例は、端 ${SALMON.sigEnd.toFixed(1)} kPa・内側 ${SALMON.sigIn.toFixed(1)} kPa（論文の有限要素解析は 48 kPa）`);

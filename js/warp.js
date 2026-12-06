@@ -30,7 +30,13 @@
     const det = a11 * a22 - a12 * a21;
     const C1 = (kappa0 * a22) / det, C2 = (-kappa0 * a21) / det;
     const u = x => C1 * chr(x) * Math.cos(beta * x) + C2 * shr(x) * Math.sin(beta * x);
-    return { beta, uEnd: u(h), u };
+    let lo = 0, best = 0, bu = u(0);
+    const M = 4000;
+    for (let i = 1; i <= M; i++) { const x = h * i / M, v = u(x); if (v < bu) { bu = v; best = i; } }
+    let a = h * Math.max(0, best - 1) / M, c2 = h * Math.min(M, best + 1) / M;
+    for (let i = 0; i < 80; i++) { const m1 = a + (c2 - a) / 3, m2 = c2 - (c2 - a) / 3; if (u(m1) < u(m2)) c2 = m2; else a = m1; }
+    lo = (a + c2) / 2;
+    return { beta, uEnd: u(h), u, uMin: Math.min(bu, u(lo)), xMin: lo };
   }
 
   function gapClosure({ p, b, L, EIA, EIB, h, Et }) {
@@ -128,7 +134,8 @@
       tape, h, ks, k, EIA, EIB, beta: unit.beta, betaL: unit.beta * L,
       peel: peelSub, Gc, sigAllow, epsAllow, sf,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
-      uMin: Math.min(...dist.map(d => d.u)),
+      uMin: unit.uMin * dsum, xMin: unit.xMin,
+      center: { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
       closure, limits, S, checks, ok, same, dist,
       platen, A, B, L, b, p
     };

@@ -1,0 +1,323 @@
+(function () {
+  'use strict';
+  const W = window.WARP;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const sig = (v, d = 3) => {
+    if (!Number.isFinite(v)) return '―';
+    if (v === 0) return '0';
+    const a = Math.abs(v), e = Math.floor(Math.log10(a));
+    const dec = Math.max(0, d - 1 - e);
+    return v.toLocaleString('ja-JP', { minimumFractionDigits: Math.min(dec, 6), maximumFractionDigits: Math.min(dec, 6) });
+  };
+  const plain = v => Number.isFinite(v) ? v.toLocaleString('ja-JP', { maximumFractionDigits: 6 }) : '―';
+  const times = r => r >= 100 ? '100倍超' : `${sig(r, 2)}倍`;
+  function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 2200); }
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
+  const KEY = 'tape-warp-calc-inputs';
+  const num = s => String(s ?? '').trim().replace(/[０-９．－]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/,/g, '');
+
+  const TEXT = ['Et', 'L', 'b', 'p', 'sigmaAllow', 'epsAllow', 'sf'];
+  const PART = ['E', 'nu', 't', 'B', 'd'];
+  const ex = W.EXAMPLE;
+  function fromExample() {
+    const s = { tape: ex.tape, cond: ex.cond, sub: ex.sub, press: ex.press, allow: ex.allow };
+    TEXT.forEach(k => { s[k] = String(ex[k] ?? ''); });
+    for (const P of ['A', 'B']) { s[`${P}_mat`] = ex[P].mat; PART.forEach(k => { s[`${P}_${k}`] = String(ex[P][k]); }); }
+    return s;
+  }
+  let st = Object.assign(fromExample(), store.get(KEY) || {});
+
+  $('tape').innerHTML = W.TAPES.map(t => `<option value="${t.id}">${t.id}（${t.h.toFixed(1)} mm・${t.color}）</option>`).join('');
+  $('cond').innerHTML = W.CONDITIONS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('allow').innerHTML = W.ALLOW.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  for (const P of ['A', 'B']) $(`${P}_mat`).innerHTML = W.MATERIALS.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+
+  function syncMat(P) {
+    const m = W.MATERIALS.find(x => x.id === st[`${P}_mat`]) || W.MATERIALS[0];
+    const fixed = m.id !== 'custom';
+    for (const k of ['E', 'nu']) {
+      const el = $(`${P}_${k}`);
+      el.disabled = fixed;
+      if (m.id === 'rigid') el.value = '―';
+      else if (fixed) el.value = String(m[k === 'E' ? 'E' : 'nu']);
+      else el.value = st[`${P}_${k}`] ?? '';
+    }
+  }
+  function fill() {
+    ['tape', 'cond', 'sub', 'allow', 'A_mat', 'B_mat'].forEach(k => { $(k).value = st[k]; });
+    TEXT.forEach(k => { $(k).value = st[k] ?? ''; });
+    for (const P of ['A', 'B']) { PART.forEach(k => { $(`${P}_${k}`).value = st[`${P}_${k}`] ?? ''; }); syncMat(P); }
+    syncControls();
+  }
+  function syncControls() {
+    document.querySelectorAll('#press button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.press)));
+    $('pBox').hidden = st.press === 'platen';
+    $('sigBox').hidden = st.allow !== 'custom';
+  }
+  function readInputs() {
+    const part = P => {
+      const m = st[`${P}_mat`], o = { mat: m, t: num(st[`${P}_t`]), B: num(st[`${P}_B`]), d: num(st[`${P}_d`]) };
+      if (m === 'custom') { o.E = num(st[`${P}_E`]); o.nu = num(st[`${P}_nu`]); }
+      return o;
+    };
+    const o = { tape: st.tape, cond: st.cond, sub: st.sub, press: st.press, allow: st.allow, A: part('A'), B: part('B') };
+    TEXT.forEach(k => { o[k] = num(st[k]); });
+    return o;
+  }
+
+  const onInput = e => {
+    const id = e.target.id;
+    if (!id) return;
+    if (e.target.tagName === 'SELECT' || e.target.type === 'text') {
+      if (/^[AB]_(E|nu)$/.test(id) && e.target.disabled) return;
+      st[id] = e.target.value;
+      if (/^[AB]_mat$/.test(id)) syncMat(id[0]);
+      if (id === 'allow') syncControls();
+      store.set(KEY, st); render();
+    }
+  };
+  document.querySelectorAll('main input[type="text"], main select').forEach(el => { el.addEventListener('input', onInput); el.addEventListener('change', onInput); });
+  document.querySelectorAll('#press button').forEach(b => b.addEventListener('click', () => { st.press = b.dataset.v; syncControls(); store.set(KEY, st); render(); }));
+  $('example').addEventListener('click', () => { st = fromExample(); store.set(KEY, st); fill(); render(); toast('例の値を入れました'); });
+  $('clear').addEventListener('click', () => {
+    TEXT.forEach(k => { st[k] = ''; });
+    for (const P of ['A', 'B']) PART.forEach(k => { st[`${P}_${k}`] = ''; });
+    store.set(KEY, st); fill(); render();
+  });
+
+  let res = null, t = 2, raf = 0;
+  const FIELD_OF = k => k.replace('.', '_');
+  const BAD_TEXT = {
+    tape: '品番', cond: '試験条件', Et: 'フォームの弾性率', L: '貼る長さ', b: 'テープ幅（板幅以下の正の値）', p: '圧着圧力', sf: '剥離の安全率（1以上）',
+    sigmaAllow: '許容応力', epsAllow: '許容ひずみ', 'A.t': '部品Aの板厚', 'A.B': '部品Aの板幅', 'A.d': '部品Aの反り（0以上）', 'A.E': '部品Aの弾性率', 'A.nu': '部品Aのポアソン比（0以上0.5未満）',
+    'B.t': '部品Bの板厚', 'B.B': '部品Bの板幅', 'B.d': '部品Bの反り（0以上）', 'B.E': '部品Bの弾性率', 'B.nu': '部品Bのポアソン比（0以上0.5未満）', 'A.mat': '部品Aの材質', 'B.mat': '部品Bの材質'
+  };
+
+  function renderVerdict() {
+    const v = $('verdict');
+    if (res.error) { v.innerHTML = `<div class="mark">― 計算できません</div><div class="kpi wide" style="grid-column:2/-1"><span>${esc(res.error)}</span></div>`; return; }
+    const lim = res.limits;
+    const names = { sigma: '端の応力', eps: '端のひずみ', G: '剥離エネルギー', gap: '隙間' };
+    const gov = Object.keys(lim).filter(k => lim[k] !== null).sort((a, b) => lim[a] - lim[b])[0];
+    v.innerHTML = `<div class="mark ${res.ok ? 'ok' : 'ng'}">${res.ok ? '○ 貼れます' : '✕ 剥がれるおそれ'}</div>
+      <div class="kpi"><span>反りの合計の上限（A + B）</span><b>${esc(sig(res.S))}</b><small>mm</small></div>
+      <div class="kpi"><span>2枚で等分するときの上限（各）</span><b>${esc(sig(res.S / 2))}</b><small>mm</small></div>
+      <div class="kpi wide"><span>入れた反りの合計（上限を決めているのは${names[gov]}）</span><b>${esc(plain(+res.dsum.toPrecision(12)))}</b><small>mm（上限の${esc(sig(res.dsum / res.S, 2))}倍）</small></div>`;
+  }
+
+  let copyRows = [];
+  function renderResults() {
+    document.querySelectorAll('main input.bad, main select.bad').forEach(el => el.classList.remove('bad'));
+    const msgs = [];
+    if (res.error) {
+      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) el.classList.add('bad'); });
+      const list = (res.bad || []).map(k => BAD_TEXT[k] || k);
+      msgs.push(`<div class="msg err">× ${esc(res.error)}${list.length ? `（${esc([...new Set(list)].join('、'))}）` : ''}</div>`);
+      $('msgs').innerHTML = msgs.join(''); $('res').innerHTML = ''; copyRows = [];
+      return;
+    }
+    const L = res.L;
+    if (Math.max(res.A.d, res.B.d) / L > 0.01) msgs.push('<div class="msg warn">! 反りが長さの1%を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。</div>');
+    if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push('<div class="msg info">3Mは、曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。</div>');
+    if (res.betaL < 2) msgs.push('<div class="msg info">テープが板に比べて柔らかく、離したあと板はほとんど元の反りに戻ります（βL = ' + esc(sig(res.betaL, 2)) + '）。テープは全体がほぼ同じように伸びます。</div>');
+    $('msgs').innerHTML = msgs.join('');
+    const mark = c => c.ok === null ? '<span class="judge na">― 判定なし</span>' : c.ok ? `<span class="judge ok">○ ${esc(times(c.ratio))}</span>` : `<span class="judge ng">✕ ${esc(times(c.ratio))}</span>`;
+    const C = res.checks;
+    const kPa = v => sig(v * 1000);
+    const rows = [
+      ['端の応力', `許容 ${plain(+(res.sigAllow * 1000).toPrecision(12))} kPa`, kPa(res.sigma), 'kPa', C.sigma],
+      [`端のひずみ（伸び ${sig(res.uEnd * 1000)} µm）`, res.epsAllow === null ? '許容ひずみ未入力' : `許容 ${plain(+(res.epsAllow * 100).toPrecision(12))} %`, sig(res.eps * 100), '%', C.eps],
+      ['剥離エネルギー', `許容 ${sig(res.Gc / res.sf * 1000)} J/m²（剥離強さ ${plain(res.peel)} N/cm × 2 ÷ 安全率 ${plain(res.sf)}）`, sig(res.G * 1000), 'J/m²', C.G],
+      res.platen ? ['隙間', '平板で挟むので判定しません', sig(res.dsum), 'mm', C.gap] : ['隙間（圧着で閉じるか）', `閉じられる量 ${sig(res.closure)} mm`, sig(res.dsum), 'mm', C.gap]
+    ];
+    const ref = [
+      ['中央に隙間ができる向き（参考）', `内側の引張（端から${sig(L / 2 - res.xMin, 2)} mm）`, kPa(res.center.sigma), 'kPa', { ok: res.center.sigma <= res.sigAllow * (1 + 1e-12), ratio: res.center.ratio }],
+      ['同じ向きに反った場合（参考）', `反りの差 ${plain(+res.ddiff.toPrecision(12))} mm`, kPa(res.same.sigma), 'kPa', { ok: res.same.ok, ratio: res.same.ratio }]
+    ];
+    $('res').innerHTML = `<table class="res">${[...rows, ...ref].map(r => `<tr><th>${esc(r[0])}<small>${esc(r[1])}</small></th><td>${esc(r[2])}<span class="u">${esc(r[3])}</span>${mark(r[4])}</td></tr>`).join('')}</table>`;
+    copyRows = [
+      ['項目', '値', '単位', '許容', '判定'],
+      ['品番', res.tape.id, '', '', ''], ['テープ厚 h', res.h, 'mm', '', ''], ['貼る長さ L', L, 'mm', '', ''], ['テープ幅 b', res.b, 'mm', '', ''],
+      ['部品Aの反り', res.A.d, 'mm', '', ''], ['部品Bの反り', res.B.d, 'mm', '', ''],
+      ['反りの合計の上限 S', res.S, 'mm', '', res.ok ? '○' : '✕'],
+      ['端の伸び', res.uEnd * 1000, 'µm', '', ''],
+      ['端の応力', res.sigma * 1000, 'kPa', res.sigAllow * 1000, C.sigma.ok ? '○' : '✕'],
+      ['端のひずみ', res.eps * 100, '%', res.epsAllow === null ? '' : res.epsAllow * 100, C.eps.ok === null ? '' : C.eps.ok ? '○' : '✕'],
+      ['剥離エネルギー', res.G * 1000, 'J/m²', res.Gc / res.sf * 1000, C.G.ok ? '○' : '✕'],
+      ['隙間', res.dsum, 'mm', res.platen ? '' : res.closure, C.gap.ok === null ? '' : C.gap.ok ? '○' : '✕']
+    ];
+  }
+
+  function nice(v) {
+    if (!(v > 0) || !Number.isFinite(v)) return 1;
+    const e = Math.floor(Math.log10(v)), f = v / 10 ** e;
+    return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * 10 ** e;
+  }
+  const niceUp = v => { const e = Math.floor(Math.log10(v)), f = v / 10 ** e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * 10 ** e; };
+
+  function drawSide() {
+    const el = $('side');
+    document.querySelectorAll('#phase button').forEach(b => b.setAttribute('aria-pressed', String(Math.round(t) === +b.dataset.v)));
+    if (res.error) { el.innerHTML = ''; $('scaleNote').textContent = ''; $('sideLegend').innerHTML = ''; return; }
+    const Wd = 640, H = 240, x0 = 40, x1 = Wd - 40, L = res.L, s = (x1 - x0) / L, cy = 124;
+    const sx = x => x0 + (x + L / 2) * s;
+    const dsum = Math.max(res.dsum, 1e-9);
+    const Xw = nice(40 / (dsum * s));
+    const umax = Math.max(...res.dist.map(d => Math.abs(d.u)), 1e-12);
+    const Xu = nice(26 / (umax * s));
+    const tmax = Math.max(res.A.t, res.B.t, res.h);
+    const Xt = Math.max(1, nice(22 / (tmax * s)));
+    const tA = Math.max(3, res.A.t * s * Xt), tB = Math.max(3, res.B.t * s * Xt), tp = Math.max(3, res.h * s * Xt);
+    const fA = res.A.rigid ? 0 : (1 / res.EIA) / (1 / res.EIA + 1 / res.EIB), fB = 1 - fA;
+    const pre = Math.max(0, 1 - Math.min(t, 1)), rel = Math.max(0, t - 1);
+    const D = res.dist, X = D.map(d => sx(d.x));
+    const bow = (x, d) => d * s * Xw * pre * (2 * x / L) ** 2;
+    const yA = D.map(d => cy - tp / 2 - bow(d.x, res.A.d) - d.u * rel * s * Xu * fA);
+    const yB = D.map(d => cy + tp / 2 + bow(d.x, res.B.d) + d.u * rel * s * Xu * fB);
+    const tTop = D.map((d, i) => rel > 0 ? yA[i] : yB[i] - tp);
+    let g = `<svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="横から見た図">`;
+    for (let i = 0; i < D.length - 1; i++) {
+      const over = rel > 0.5 && D[i].sigma > res.sigAllow;
+      const c = over ? 'var(--ng)' : 'var(--ok)';
+      g += `<polygon points="${X[i]},${tTop[i]} ${X[i + 1]},${tTop[i + 1]} ${X[i + 1]},${yB[i + 1]} ${X[i]},${yB[i]}" fill="${c}" fill-opacity="${over ? 0.8 : 0.45}" stroke="${c}" stroke-opacity="${over ? 0.8 : 0.45}" stroke-width=".6"/>`;
+    }
+    const path = (top, bot) => `M${X.map((x, i) => `${x.toFixed(1)},${top[i].toFixed(1)}`).join(' L')} L${X.map((x, i) => `${x.toFixed(1)},${bot[i].toFixed(1)}`).reverse().join(' L')}Z`;
+    g += `<path d="${path(yA.map(y => y - tA), yA)}" fill="var(--ink2)"/><path d="${path(yB, yB.map(y => y + tB))}" fill="var(--muted)"/>`;
+    const n = D.length - 1;
+    if (pre > 0.03) {
+      g += `<line x1="${X[n] + 8}" y1="${yA[n]}" x2="${X[n] + 8}" y2="${tTop[n]}" stroke="var(--ink)" stroke-width="1"/><line x1="${X[n] + 4}" y1="${yA[n]}" x2="${X[n] + 12}" y2="${yA[n]}" stroke="var(--ink)"/><line x1="${X[n] + 4}" y1="${tTop[n]}" x2="${X[n] + 12}" y2="${tTop[n]}" stroke="var(--ink)"/>`;
+      g += `<text x="${X[n] - 4}" y="${(yA[n] + tTop[n]) / 2 + 4}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="var(--ink)">隙間 ${esc(sig(res.dsum * pre))} mm</text>`;
+    }
+    if (t > 0.03 && t <= 1) {
+      g += `<text x="${Wd / 2}" y="20" text-anchor="middle" font-family="BIZ UDPGothic" font-size="12" fill="var(--accent)">${res.platen ? '平板で挟んで圧着' : `圧着 ${esc(plain(res.p))} kPa`}</text>`;
+      g += [0.15, 0.5, 0.85].map(f => `<path d="M${x0 + f * (x1 - x0)} 28 v${14 * t} m-6 -8 l6 8 l6 -8" stroke="var(--accent)" stroke-width="2" fill="none"/>`).join('');
+    }
+    if (rel > 0.5) g += `<text x="${x1}" y="${H - 8}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="${res.checks.sigma.ok ? 'var(--ok)' : 'var(--ng)'}">端の伸び ${esc(sig(res.uEnd * 1000))} µm ／ ${esc(sig(res.sigma * 1000))} kPa</text>`;
+    g += `<text x="${x0}" y="${H - 8}" font-family="BIZ UDPGothic" font-size="11" fill="var(--muted)">${t < 0.5 ? '貼る前' : t < 1.5 ? '圧着' : '離したあと'}</text>`;
+    g += '</svg>';
+    el.innerHTML = g;
+    $('scaleNote').textContent = `反りは×${Xw.toLocaleString('ja-JP')}、テープの伸びは×${Xu.toLocaleString('ja-JP')}${Xt > 1 ? `、厚さは×${Xt.toLocaleString('ja-JP')}` : ''}に誇張して描いています`;
+    const mat = P => res[P].rigid ? '剛体' : `${res[P].mat.id === 'custom' ? '任意' : res[P].mat.id} ${plain(res[P].t)} mm`;
+    $('sideLegend').innerHTML = `<span style="--c:var(--ink2)">部品A（${esc(mat('A'))}）</span><span style="--c:var(--muted)">部品B（${esc(mat('B'))}）</span><span style="--c:var(--ok)">テープ（${esc(res.tape.id)}）</span><span style="--c:var(--ng)">許容応力を超えた所</span>`;
+  }
+
+  function axes(Wd, H, m, xs, ys, xl, yl, sx, sy, fmtX, fmtY) {
+    let g = '';
+    xs.forEach(v => { g += `<line x1="${sx(v)}" y1="${m.t}" x2="${sx(v)}" y2="${H - m.b}" stroke="var(--grid)"/><text x="${sx(v)}" y="${H - m.b + 14}" text-anchor="middle" fill="var(--muted)">${esc(fmtX(v))}</text>`; });
+    ys.forEach(v => { g += `<line x1="${m.l}" y1="${sy(v)}" x2="${Wd - m.r}" y2="${sy(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${sy(v) + 3}" text-anchor="end" fill="var(--muted)">${esc(fmtY(v))}</text>`; });
+    g += `<text x="${(Wd + m.l - m.r) / 2}" y="${H - 6}" text-anchor="middle" fill="var(--ink2)" font-family="BIZ UDPGothic" font-size="11">${esc(xl)}</text>`;
+    g += `<text transform="translate(12 ${(H - m.b + m.t) / 2}) rotate(-90)" text-anchor="middle" fill="var(--ink2)" font-family="BIZ UDPGothic" font-size="11">${esc(yl)}</text>`;
+    return g;
+  }
+  const ticks = (hi, n = 5) => { const st = niceUp(hi / n); const a = []; for (let v = 0; v <= hi + st * 1e-6; v += st) a.push(+v.toPrecision(12)); return a; };
+  const tickFmt = step => v => v.toLocaleString('ja-JP', { maximumFractionDigits: Math.max(0, -Math.floor(Math.log10(step)) + (step / 10 ** Math.floor(Math.log10(step)) === 1 ? 0 : 1)) });
+
+  function drawRegion() {
+    const el = $('region');
+    if (res.error) { el.innerHTML = ''; return; }
+    const Wd = 360, H = 290, m = { l: 50, r: 14, t: 12, b: 38 }, S = res.S;
+    const mx = niceUp(Math.max(S * 1.4, res.A.d * 1.15, res.B.d * 1.15) / 5) * 5;
+    const sx = v => m.l + v / mx * (Wd - m.l - m.r), sy = v => H - m.b - v / mx * (H - m.t - m.b);
+    const tk = ticks(mx), f = tickFmt(tk[1] - tk[0]);
+    let g = `<svg viewBox="0 0 ${Wd} ${H}" font-family="IBM Plex Mono" font-size="10" role="img" aria-label="貼れる反りの範囲">`;
+    g += axes(Wd, H, m, tk, tk, '部品Aの反り δA [mm]', '部品Bの反り δB [mm]', sx, sy, f, f);
+    g += `<defs><clipPath id="rc"><rect x="${m.l}" y="${m.t}" width="${Wd - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs><g clip-path="url(#rc)">`;
+    const big = mx * 2;
+    g += `<polygon points="${sx(0)},${sy(S)} ${sx(big - S)},${sy(big)} ${sx(big)},${sy(big)} ${sx(big)},${sy(big - S)} ${sx(S)},${sy(0)} ${sx(0)},${sy(0)}" fill="var(--s1)" fill-opacity=".08" stroke="var(--s1)" stroke-dasharray="4 3"/>`;
+    g += `<polygon points="${sx(0)},${sy(0)} ${sx(S)},${sy(0)} ${sx(0)},${sy(S)}" fill="var(--ok)" fill-opacity=".35" stroke="var(--ok)"/>`;
+    g += '</g>';
+    const px = sx(res.A.d), py = sy(res.B.d);
+    g += `<circle cx="${px}" cy="${py}" r="5" fill="var(--ng)" stroke="var(--surface)" stroke-width="1.5"/>`;
+    const right = px > Wd * 0.62;
+    g += `<text x="${right ? px - 8 : px + 8}" y="${py - 8}" text-anchor="${right ? 'end' : 'start'}" fill="var(--ng)" font-family="BIZ UDPGothic">入力（${esc(plain(res.A.d))}, ${esc(plain(res.B.d))}）</text>`;
+    g += `<text x="${sx(S) + 4}" y="${sy(0) - 6}" fill="var(--ok)">${esc(sig(S))}</text>`;
+    el.innerHTML = g + '</svg>';
+  }
+
+  function drawDist() {
+    const el = $('dist');
+    if (res.error) { el.innerHTML = ''; $('distNote').textContent = ''; return; }
+    const Wd = 360, H = 290, m = { l: 50, r: 14, t: 12, b: 38 }, L = res.L;
+    const D = res.dist.map(d => ({ x: d.x, u: d.u * 1000 }));
+    const ua = res.sigAllow / res.ks * 1000, ue = res.epsAllow === null ? null : res.epsAllow * res.h * 1000;
+    let hi = Math.max(...D.map(d => d.u), ua * 1.1, ue === null ? 0 : ue * 1.05), lo = Math.min(...D.map(d => d.u), 0);
+    if (hi <= 0) hi = 1;
+    const span = hi - lo, st = niceUp(span / 6);
+    const y0 = Math.floor(lo / st) * st, y1 = Math.ceil(hi / st) * st;
+    const sx = x => m.l + (x + L / 2) / L * (Wd - m.l - m.r), sy = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+    const xs = [-L / 2, -L / 4, 0, L / 4, L / 2], ys = []; for (let v = y0; v <= y1 + st * 1e-6; v += st) ys.push(+v.toPrecision(12));
+    let g = `<svg viewBox="0 0 ${Wd} ${H}" font-family="IBM Plex Mono" font-size="10" role="img" aria-label="テープの伸びの分布">`;
+    g += axes(Wd, H, m, xs, ys, '位置 x [mm]（中央が0）', 'テープの伸び [µm]', sx, sy, v => sig(v, 2), tickFmt(st));
+    g += `<line x1="${m.l}" y1="${sy(0)}" x2="${Wd - m.r}" y2="${sy(0)}" stroke="var(--muted)"/>`;
+    if (ua <= y1) g += `<line x1="${m.l}" y1="${sy(ua)}" x2="${Wd - m.r}" y2="${sy(ua)}" stroke="var(--ng)" stroke-dasharray="4 3"/>`;
+    if (ue !== null && ue <= y1) g += `<line x1="${m.l}" y1="${sy(ue)}" x2="${Wd - m.r}" y2="${sy(ue)}" stroke="var(--warn)" stroke-dasharray="2 3"/>`;
+    g += `<polyline fill="none" stroke="var(--s1)" stroke-width="2" points="${D.map(d => `${sx(d.x).toFixed(1)},${sy(d.u).toFixed(1)}`).join(' ')}"/>`;
+    el.innerHTML = g + '</svg>';
+    $('epsLegend').hidden = ue === null;
+    $('distNote').textContent = res.betaL >= 4
+      ? `端から約${sig(Math.PI / (2 * res.beta), 2)}mm（π/(2β)）の範囲に引張が集まり、その内側は少し圧縮になります。中ほどはほとんど伸びません。`
+      : 'テープが板に比べて柔らかいので、テープ全体が伸び縮みします。';
+  }
+
+  function stopPlay() { if (raf) { cancelAnimationFrame(raf); raf = 0; $('play').textContent = '貼る流れを動かす'; } }
+  $('t').addEventListener('input', () => { stopPlay(); t = $('t').value / 100; drawSide(); });
+  document.querySelectorAll('#phase button').forEach(b => b.addEventListener('click', () => { stopPlay(); t = +b.dataset.v; $('t').value = t * 100; drawSide(); }));
+  $('play').addEventListener('click', () => {
+    if (raf) { stopPlay(); return; }
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { t = 2; $('t').value = 200; drawSide(); return; }
+    const t0 = performance.now(), dur = 3200;
+    $('play').textContent = '止める';
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur);
+      t = k < 0.1 ? 0 : k < 0.45 ? (k - 0.1) / 0.35 : k < 0.6 ? 1 : k < 0.9 ? 1 + (k - 0.6) / 0.3 : 2;
+      $('t').value = t * 100; drawSide();
+      if (k < 1) raf = requestAnimationFrame(step); else { raf = 0; $('play').textContent = '貼る流れを動かす'; }
+    };
+    raf = requestAnimationFrame(step);
+  });
+
+  function renderView() { if (!res) return; drawSide(); drawRegion(); drawDist(); }
+  function render() { res = W.analyze(readInputs()); renderVerdict(); renderResults(); renderView(); }
+
+  $('copy').addEventListener('click', () => {
+    if (!copyRows.length) { toast('先に正しい値を入れてください'); return; }
+    const text = copyRows.map(r => r.join('\t')).join('\n');
+    const done = () => toast('コピーしました。Excelに貼り付けられます');
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    function fallback() {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { }
+      ta.remove(); toast(ok ? 'コピーしました。Excelに貼り付けられます' : 'コピーできませんでした。表を選んでコピーしてください');
+    }
+  });
+
+  const THEMES = ['auto', 'light', 'dark'], THEME_LABEL = { auto: '表示：自動', light: '表示：ライト', dark: '表示：ダーク' }, THEME_KEY = 'qc-workbench-theme';
+  const readTheme = () => { try { const v = localStorage.getItem(THEME_KEY); return THEMES.includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } };
+  let theme = readTheme();
+  function applyTheme(v) {
+    if (v === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = v;
+    $('themeBtn').textContent = THEME_LABEL[v];
+  }
+  $('themeBtn').addEventListener('click', () => {
+    theme = THEMES[(THEMES.indexOf(theme) + 1) % 3];
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { }
+    applyTheme(theme);
+  });
+  window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === null) { theme = readTheme(); applyTheme(theme); } });
+  applyTheme(theme);
+
+  fill(); render();
+
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        reg.addEventListener('updatefound', () => {
+          const w = reg.installing; if (!w) return;
+          w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('新しい版を取り込みました。開き直すと反映されます'); });
+        });
+      }).catch(() => { });
+    });
+  }
+})();

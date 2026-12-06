@@ -198,6 +198,9 @@ footer a { color: inherit; }
           <div class="field"><label for="b">テープ幅 <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
         </div>
         <p class="hint">反りの方向に沿って、幅bのテープを長さLの全体に貼るとみなします。板の幅いっぱいに貼るときは、bに板幅を入れてください。</p>
+        <div class="seg full" id="shape" role="group" aria-label="反りの形"><button type="button" data-v="bow" aria-pressed="true">弓なり（中央が浮く）</button><button type="button" data-v="end" aria-pressed="false">片端だけ反る</button></div>
+        <div class="fields" id="aBox" hidden><div class="field"><label for="a">反っている長さ <b>a</b> [mm]</label><input type="text" id="a" inputmode="decimal"></div></div>
+        <p class="hint" id="aHint" hidden>2枚とも同じ端の長さaの範囲が反り、残りは平らとみなします。反りδは、その端が平らな部分から浮く量です。a = L にすると、片端を押さえて反対の端の浮きを測った板になります。</p>
         <div class="seg full" id="press" role="group" aria-label="圧着の方法"><button type="button" data-v="roller" aria-pressed="true">ローラー・手で圧着</button><button type="button" data-v="platen" aria-pressed="false">平板で挟んで圧着</button></div>
         <div class="fields" id="pBox"><div class="field"><label for="p">圧着圧力 [kPa]</label><input type="text" id="p" inputmode="decimal"></div></div>
         <p class="hint" id="pHint">3Mはテープに約100kPaが掛かるように押すことを勧めています。平板で挟むと板は平らになるので、隙間の判定はしません。</p>
@@ -213,7 +216,7 @@ footer a { color: inherit; }
           <span class="l">板幅 [mm]</span><input type="text" id="A_B" inputmode="decimal" aria-label="部品Aの板幅"><input type="text" id="B_B" inputmode="decimal" aria-label="部品Bの板幅">
           <span class="l">反り δ [mm]</span><input type="text" id="A_d" inputmode="decimal" aria-label="部品Aの反り"><input type="text" id="B_d" inputmode="decimal" aria-label="部品Bの反り">
         </div>
-        <p class="hint">反りは、定盤に置いたとき長さLの中央が浮く量（弓なり量）です。2枚が中央で当たって両端に隙間ができる向き（剥がれにいちばん厳しい向き）で判定し、中央に隙間ができる向きと、同じ向きに反った場合も参考に出します。材質を選ぶと、23°Cの代表的な弾性率とポアソン比が入ります。</p>
+        <p class="hint" id="partsHint">反りは、定盤に置いたとき長さLの中央が浮く量（弓なり量）です。2枚が中央で当たって両端に隙間ができる向き（剥がれにいちばん厳しい向き）で判定し、中央に隙間ができる向きと、同じ向きに反った場合も参考に出します。材質を選ぶと、23°Cの代表的な弾性率とポアソン比が入ります。</p>
         <div class="row"><button class="btn" type="button" id="example">例を入れる</button><button class="btn" type="button" id="clear">入力を消す</button></div>
       </div>
       <div class="box">
@@ -260,14 +263,14 @@ footer a { color: inherit; }
 
   <div class="box calc">
     <h2>計算のしかた</h2>
-    <p class="hint">2枚の板を、テープをばねとみなした弾性床でつないだ梁として扱います（Winkler床上の梁）。板の曲げ剛性は EI = E·B·t³ / (12(1-ν²))（幅の広い板の円筒曲げ）、テープのばね定数は k = (E<sub>テープ</sub> / h)·b です。反りは浅い円弧とみなし、曲率 κ = 8δ / L² にします。</p>
+    <p class="hint">2枚の板を、テープをばねとみなした弾性床でつないだ梁として扱います（Winkler床上の梁）。板の曲げ剛性は EI = E·B·t³ / (12(1-ν²))（幅の広い板の円筒曲げ）、テープのばね定数は k = (E<sub>テープ</sub> / h)·b です。反りは浅い円弧とみなし、弓なりは全長で曲率 κ = 8δ / L²、片端だけ反る形は反っている長さ a の範囲だけ曲率 κ = 2δ / a²（残りは平ら）にします。</p>
     <ul>
-      <li>剥離：平らに貼ったあと手を離すと、2枚は元の曲率 κ<sub>A</sub> + κ<sub>B</sub> に戻ろうとし、テープが引き止めます。2枚の開き u(x) について u⁗ + 4β⁴u = 0、4β⁴ = k(1/EI<sub>A</sub> + 1/EI<sub>B</sub>) を、両端で曲げモーメントとせん断力が0の条件で解きます。端の伸び u<sub>端</sub>、ひずみ u<sub>端</sub>/h、応力 σ = (E<sub>テープ</sub>/h)·u<sub>端</sub>、剥離エネルギー G = ½·(E<sub>テープ</sub>/h)·u<sub>端</sub>² を出します。G は、180°剥離強さ P から求めた剥がれに要るエネルギー G<sub>c</sub> = 2P を安全率で割った値と比べます。</li>
-      <li>向き：2枚が中央で当たり両端が開く向きでは、離したあと端のテープが引っ張られます（これで判定します）。中央に隙間ができる向きでは、端のテープは押され、端から約 π/(2β) 内側に引張が出ます（長い板では端の値の約21%）。</li>
-      <li>隙間：最悪の隙間は δ<sub>A</sub> + δ<sub>B</sub> です。圧着圧力 p で閉じられる量を、中央が当たって両端が開く形の片持ち梁のたわみ p·b·(L/2)⁴/(8EI) の2枚分と、テープが押されて縮む量 p·h / E<sub>テープ</sub> の和とします。</li>
+      <li>剥離：平らに貼ったあと手を離すと、2枚は元の曲率 κ<sub>A</sub> + κ<sub>B</sub> に戻ろうとし、テープが引き止めます。2枚の開き u(x) について u⁗ + 4β⁴u = 0、4β⁴ = k(1/EI<sub>A</sub> + 1/EI<sub>B</sub>) を、両端で曲げモーメントとせん断力が0の条件で解きます。片端だけ反る形は、平らな部分と反った部分を別々に解き、境目で開き・傾き・曲げモーメント・せん断力がつながる条件で連立させます。端の伸び u<sub>端</sub>、ひずみ u<sub>端</sub>/h、応力 σ = (E<sub>テープ</sub>/h)·u<sub>端</sub>、剥離エネルギー G = ½·(E<sub>テープ</sub>/h)·u<sub>端</sub>² を出します。G は、180°剥離強さ P から求めた剥がれに要るエネルギー G<sub>c</sub> = 2P を安全率で割った値と比べます。</li>
+      <li>向き：2枚が中央で当たり両端が開く向きでは、離したあと端のテープが引っ張られます（これで判定します）。中央に隙間ができる向きでは、端のテープは押され、端から約 π/(2β) 内側に引張が出ます（長い板では端の値の約21%）。片端だけ反る形は、2枚の反った端が開く向きで判定します。</li>
+      <li>隙間：最悪の隙間は δ<sub>A</sub> + δ<sub>B</sub> です。圧着圧力 p で閉じられる量を、中央が当たって両端が開く形の片持ち梁のたわみ p·b·(L/2)⁴/(8EI) の2枚分（片端だけ反る形は長さ a の片持ち梁 p·b·a⁴/(8EI)）と、テープが押されて縮む量 p·h / E<sub>テープ</sub> の和とします。</li>
       <li>反りの合計の上限：応力・ひずみ・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例するので、それぞれの許容値から上限を出し、いちばん小さいものを上限とします。</li>
       <li>計算は貼った直後の弾性の値です。フォームは時間とともに応力が緩む（3MのTDS）ので、長い時間では戻り力は小さくなります。温度変化による伸び縮みの差、2方向の反りやねじれ、外から掛かる荷重は入れていません。</li>
-      <li>出典：品番・厚さ・180°剥離強さは <a href="https://multimedia.3m.com/mws/media/2427223O/3m-acrylic-foam-tape-gt7100-series-technical-data-sheet.pdf" target="_blank" rel="noopener">3M GT7100シリーズのTDS（2025年12月版）</a>、静荷重・動荷重の目安と圧着圧力はVHBテープのTDSと設計ガイドです。</li>
+      <li>出典：品番・厚さ・180°剥離強さは <a href="https://multimedia.3m.com/mws/media/2427223O/3m-acrylic-foam-tape-gt7100-series-technical-data-sheet.pdf" target="_blank" rel="noopener">3M GT7100シリーズのTDS（2025年12月版）</a>、静荷重・動荷重の目安と圧着圧力は3M VHB Tape 4941のTDS（2022年10月版）です。</li>
     </ul>
   </div>
   <footer>

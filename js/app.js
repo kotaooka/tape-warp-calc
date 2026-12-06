@@ -303,7 +303,32 @@
   });
 
   function renderView() { if (!res) return; drawSide(); drawRegion(); drawDist(); }
-  function render() { res = W.analyze(readInputs()); renderVerdict(); renderResults(); renderView(); }
+  const subs = s => esc(s).replace(/_([A-Za-z端]+)/g, '<sub>$1</sub>');
+  function renderExplain() {
+    const rows = W.explainRows(res);
+    if (!rows.length) { $('live').innerHTML = `<p class="hint">${esc(res.error || '入力を確かめてください。')}</p>`; return; }
+    $('live').innerHTML = `<table class="live">${rows.map(r => `<tr${r.key === 'S' ? ' class="key"' : ''}><th><b>${esc(r.label)}</b><span class="f">${subs(r.formula)}</span><small>= ${subs(r.sub)}</small></th><td>${r.value === Infinity ? '∞' : esc(sig(r.value, 4))}<span class="u">${esc(r.unit)}</span></td></tr>`).join('')}</table>`;
+  }
+  function render() { res = W.analyze(readInputs()); renderVerdict(); renderResults(); renderExplain(); if (tab === 'calc') renderView(); }
+
+  const TAB_KEY = 'tape-warp-calc-tab';
+  let tab = store.get(TAB_KEY) === 'explain' ? 'explain' : 'calc';
+  const tabBtns = document.querySelectorAll('nav.tabs button');
+  function showTab() {
+    tabBtns.forEach(b => { const on = b.dataset.tab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    $('calcPanel').hidden = tab !== 'calc'; $('explainPanel').hidden = tab !== 'explain';
+    if (tab !== 'calc') stopPlay(); else if (res) renderView();
+  }
+  function setTab(v, scroll = true) { tab = v; store.set(TAB_KEY, tab); showTab(); if (scroll) window.scrollTo(0, 0); }
+  tabBtns.forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('tabsNav').addEventListener('keydown', e => {
+    const list = [...tabBtns], i = list.findIndex(b => b.dataset.tab === tab);
+    const j = { ArrowRight: i + 1, ArrowLeft: i - 1 + list.length, Home: 0, End: list.length - 1 }[e.key];
+    if (j === undefined) return;
+    const n = list[j % list.length];
+    setTab(n.dataset.tab, false); n.focus(); e.preventDefault();
+  });
+  document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.goto)));
 
   $('copy').addEventListener('click', () => {
     if (!copyRows.length) { toast('先に正しい値を入れてください'); return; }
@@ -332,7 +357,7 @@
   window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === null) { theme = readTheme(); applyTheme(theme); } });
   applyTheme(theme);
 
-  fill(); render();
+  fill(); showTab(); render();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => {

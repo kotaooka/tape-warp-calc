@@ -1,4 +1,4 @@
-const VERSION = 'v1.1.1';
+const VERSION = 'v1.2.0';
 const APP_CACHE = `tape-warp-calc-${VERSION}`;
 const FONT_CACHE = 'tape-warp-calc-fonts';
 

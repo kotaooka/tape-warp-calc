@@ -162,8 +162,9 @@ truthy('両方とも剛体はエラー', W.springback({ EIA: Infinity, EIB: Infi
 
 // 7. 全体の解析
 const base = W.EXAMPLE;
+const base1 = { ...base, Et: 1.0 };
 {
-  const r = W.analyze(base);
+  const r = W.analyze(base1);
   truthy('例は解析できる', !r.error);
   const c = EXP.two[0];
   rel('例の端の伸び（scipy と照合）', r.uEnd, c.u[c.u.length - 1], 1e-4);
@@ -180,7 +181,7 @@ const base = W.EXAMPLE;
   check('例は ✕', r.ok, false);
   check('応力で ✕', r.checks.sigma.ok, false);
   check('剥離エネルギーは ○', r.checks.G.ok, true);
-  const same = W.analyze({ ...base, A: { ...base.A }, B: { ...base.B } }).same;
+  const same = W.analyze({ ...base1, A: { ...base.A }, B: { ...base.B } }).same;
   check('同じ向きは反りの差で計算', same.sigma / r.sigma, 0.1 / 0.5, 1e-9);
   check('中央に隙間ができる向きの引張 = 内側の最小の伸び × E/h', r.center.sigma, -r.uMin * (1.0 / 0.8), 1e-12);
   truthy('中央に隙間ができる向きの引張は、両端が開く向きより小さい', r.center.sigma < r.sigma);
@@ -204,7 +205,7 @@ const base = W.EXAMPLE;
   check('平板で挟むと隙間は判定しない', r.limits.gap, null);
 }
 {
-  const r = W.analyze({ ...base, B: { ...base.B, mat: 'rigid' } });
+  const r = W.analyze({ ...base1, B: { ...base.B, mat: 'rigid' } });
   truthy('相手が剛体でも解析できる', !r.error);
   const c = EXP.rigid[0];
   rel('相手が剛体の端の伸び（scipy と照合）', r.uEnd, c.u[c.u.length - 1], 1e-4);
@@ -236,8 +237,8 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   const r = W.analyze(inp);
   truthy('片端の形で計算できる', !r.error && r.shape === 'end');
   const EIA = W.flexural(2400, 0.37, 30, 2), EIB = W.flexural(2300, 0.35, 30, 3);
-  check('片端の隙間の閉じられる量 = p·b·a⁴/8·Σ1/EI + p·h/E', r.closure, 0.1 * 12 * 40 ** 4 / 8 * (1 / EIA + 1 / EIB) + 0.1 * 0.8 / 1.0, 1e-12);
-  const u1 = W.springbackCurl({ EIA, EIB, k: 1.0 / 0.8 * 12, L: 150, a: 40, kappa: 2 * 0.5 / 40 ** 2 });
+  check('片端の隙間の閉じられる量 = p·b·a⁴/8·Σ1/EI + p·h/E', r.closure, 0.1 * 12 * 40 ** 4 / 8 * (1 / EIA + 1 / EIB) + 0.1 * 0.8 / base.Et, 1e-12);
+  const u1 = W.springbackCurl({ EIA, EIB, k: base.Et / 0.8 * 12, L: 150, a: 40, kappa: 2 * 0.5 / 40 ** 2 });
   check('片端の端の伸び（κ = 2δ/a²、δ = δA + δB）', r.uEnd, u1.uEnd, 1e-12);
   check('片端の上限は反りによらない', W.analyze({ ...inp, A: { ...base.A, d: 0.01 } }).S, r.S, 1e-9);
   truthy('片端では中央に隙間ができる向きを出さない', r.center === null);
@@ -245,6 +246,7 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   truthy('弓なりでは a を見ない', !W.analyze({ ...base, shape: 'bow', a: '' }).error);
   truthy('表に無い形はエラー', (W.analyze({ ...base, shape: 'zigzag' }).bad || []).includes('shape'));
 }
+check('フォームの弾性率の既定は 3M の日本語版 TDS（GT71-J-1、2014-10）p.2 の GT7112 の 25% 圧縮荷重 0.10 MPa ÷ 0.25', base.Et, 0.10 / 0.25, 1e-12);
 truthy('PA6 は BASF Ultramid B3S の吸湿後の値 1200 MPa（Produkt Information 09/2016 p.2）', W.MATERIALS.find(m => m.id === 'PA6' && m.E === 1200));
 truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.E === 2400 && m.nu === 0.37));
 

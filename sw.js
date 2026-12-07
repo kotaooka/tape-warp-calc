@@ -1,4 +1,4 @@
-const VERSION = 'v1.2.0';
+const VERSION = 'v1.3.0';
 const APP_CACHE = `tape-warp-calc-${VERSION}`;
 const FONT_CACHE = 'tape-warp-calc-fonts';
 
@@ -7,6 +7,7 @@ const ASSETS = [
   './index.html',
   './js/tape-data.js',
   './js/warp.js',
+  './js/view3d.js',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

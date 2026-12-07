@@ -1,4 +1,5 @@
 const W = require('../js/warp.js');
+const V = require('../js/view3d.js');
 const EXP = require('./expected.json');
 let n = 0; const fails = [];
 function check(name, got, exp, tol = 1e-9) {
@@ -295,6 +296,96 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   truthy('解説：許容ひずみ未入力なら行が無い', !rows.find(x => x.key === 'epsAllow'));
   check('解説：動荷重を選ぶと許容応力は 85 kPa', W.explainRows(W.analyze({ ...base, allow: 'dynamic' })).find(x => x.key === 'sigAllow').value, 85, 1e-9);
   check('解説：入力が不正なら表は空', W.explainRows(W.analyze({ ...base, L: 0 })).length, 0);
+}
+
+{
+  const r = W.analyze(base);
+  check('式の範囲 R（弓なり）= L/100', r.range, 150 / 100, 1e-12);
+  check('例：S は範囲内', r.out.S, false);
+  check('例：応力の上限は範囲内', r.out.sigma, false);
+  check('例：剥離エネルギーの上限は範囲外', r.out.G, true);
+  check('例：閉じられる隙間は範囲外', r.out.gap, true);
+  check('例：許容ひずみ未入力なら範囲外の判定もなし', r.out.eps, null);
+  const e = W.analyze({ ...base, shape: 'end', a: 40 });
+  check('式の範囲 R（片端）= a/50', e.range, 40 / 50, 1e-12);
+  check('平板で挟むなら隙間の範囲外の判定はなし', W.analyze({ ...base, press: 'platen' }).out.gap, null);
+  const at = f => W.analyze({ ...base, sigmaAllow: 1.7 * f * r.range / r.limits.sigma, allow: 'custom' });
+  check('応力の上限が R の少し手前なら範囲内', at(0.999).out.sigma, false);
+  check('応力の上限が R を少し超えたら範囲外', at(1.001).out.sigma, true);
+  check('S が R を超えたら S も範囲外', at(1.001).out.S, at(1.001).S > r.range);
+  truthy('解説の表：範囲外の行に印', W.explainRows(r).find(x => x.key === 'closure').out === true);
+  truthy('解説の表：範囲外の隙間の内訳に板の値を出さない', !W.explainRows(r).find(x => x.key === 'closure').sub.includes(`板 ${+r.closurePlate.toPrecision(4)}`));
+  truthy('解説の表：範囲内の S に印なし', !W.explainRows(r).find(x => x.key === 'S').out);
+}
+{
+  const cases = [['例', base], ['片端', { ...base, shape: 'end', a: 40 }], ['剛体', { ...base, B: { ...base.B, mat: 'rigid' } }], ['幅違い', { ...base, b: 6, A: { ...base.A, B: 50 } }], ['反り 0', { ...base, A: { ...base.A, d: 0 }, B: { ...base.B, d: 0 } }]];
+  for (const [name, inp] of cases) {
+    const r = W.analyze(inp);
+    for (const t of [0, 0.5, 1, 1.5, 2]) {
+      const lay = V.layout(r, t), m = V.mesh(r, lay);
+      truthy(`3D：${name} t=${t} の頂点に NaN が無い`, m.verts.every(v => v.every(Number.isFinite)));
+      const p = V.project(m, { yaw: 0, pitch: 0, zoom: 1 }, { W: lay.Wd, H: lay.H, cx: lay.Wd / 2, cy: lay.cy, fit: 1 });
+      let worst = 0;
+      m.keys.forEach((k, j) => {
+        const i = m.idx[j];
+        const want = { A: lay.yA[i], B: lay.yB[i], T: lay.tTop[i], AT: lay.yA[i] - lay.tA, BB: lay.yB[i] + lay.tB };
+        for (const [kind, vi] of Object.entries(k)) {
+          const q = p.pts[vi];
+          worst = Math.max(worst, Math.abs(q[0] - lay.X[i]), Math.abs(q[1] - want[kind]));
+        }
+      });
+      check(`3D：${name} t=${t} を真横から見ると側面図と同じ座標`, worst < 1e-9, true);
+      const zr = body => { const zs = m.verts.filter((_, vi) => m.body[vi] === body).map(v => v[2]); return Math.max(...zs) - Math.min(...zs); };
+      check(`3D：${name} t=${t} 部品Aの幅`, zr('A'), r.A.B * lay.s, 1e-9);
+      check(`3D：${name} t=${t} テープの幅`, zr('T'), r.b * lay.s, 1e-9);
+      check(`3D：${name} t=${t} 部品Bの幅`, zr('B'), r.B.B * lay.s, 1e-9);
+    }
+  }
+  const r = W.analyze(base), lay = V.layout(r, 2), m = V.mesh(r, lay);
+  const front = V.project(m, { yaw: 0, pitch: 0, zoom: 1 }, { W: 640, H: 240, cx: 320, cy: 124, fit: 1 });
+  truthy('3D：真横から見ると手前の側面が見え、奥の側面は描かない', front.faces.length > 0 && front.faces.every(f => f.nz > 0));
+  const top = V.project(m, { yaw: 0, pitch: Math.PI / 2 - 1e-6, zoom: 1 }, { W: 640, H: 240, cx: 320, cy: 124, fit: 1 });
+  truthy('3D：真上から見ると部品Aの上面が見える', top.faces.some(f => f.body === 'A' && f.kind === 'top'));
+  truthy('3D：真上から見ると部品Bの下面は描かない', !top.faces.some(f => f.body === 'B' && f.kind === 'bottom'));
+  const L3 = { B: 0, T: 1, A: 2 };
+  truthy('3D：上から見ると、同じ区間では部品B → テープ → 部品Aの順に描く', top.faces.every((f, i) => i === 0 || top.faces[i - 1].seg !== f.seg || L3[top.faces[i - 1].body] <= L3[f.body]));
+  const below = V.project(m, { yaw: 0.3, pitch: -0.6, zoom: 1 }, { W: 640, H: 240, cx: 320, cy: 124, fit: 1 });
+  truthy('3D：下から見ると、同じ区間では部品A → テープ → 部品Bの順に描く', below.faces.every((f, i) => i === 0 || below.faces[i - 1].seg !== f.seg || L3[below.faces[i - 1].body] >= L3[f.body]));
+  const sk = V.project(m, { yaw: -0.6, pitch: 0.4, zoom: 1 }, { W: 640, H: 240, cx: 320, cy: 124, fit: 1 }).faces.map(f => f.seg);
+  truthy('3D：区間は奥から手前の順（右手前から見ると左の区間が先）', sk.every((v, i) => i === 0 || sk[i - 1] <= v));
+  const fp = V.project(m, V.DEFAULT_VIEW, { W: 640, H: 300, cx: 320, cy: 150, fitView: V.DEFAULT_VIEW }).pts;
+  truthy('3D：既定の向きで図の枠に収まる', fp.every(q => q[0] >= 19.99 && q[0] <= 620.01 && q[1] >= 19.99 && q[1] <= 280.01));
+  truthy('3D：既定の向きで枠いっぱいに描く', Math.max(...fp.map(q => q[0])) - Math.min(...fp.map(q => q[0])) > 560 || Math.max(...fp.map(q => q[1])) - Math.min(...fp.map(q => q[1])) > 240);
+  for (const [yaw, pitch] of [[-0.8, 0.8], [-1.5, 1.5], [1.2, -1.2], [3, 0.2]]) {
+    const wide = W.analyze({ ...base, A: { ...base.A, B: 120 }, B: { ...base.B, B: 120 } }), wm = V.mesh(wide, V.layout(wide, 2));
+    const q = V.project(wm, { yaw, pitch, zoom: 1 }, { W: 640, H: 300, cx: 320, cy: 150, fitView: V.DEFAULT_VIEW }).pts;
+    truthy(`3D：回しても枠からはみ出さない（yaw ${yaw}, pitch ${pitch}、板幅 120）`, q.every(v => v[0] >= 19.99 && v[0] <= 620.01 && v[1] >= 19.99 && v[1] <= 280.01));
+  }
+  {
+    const tw = W.analyze({ ...base, A: { ...base.A, d: 0.5 }, B: { ...base.B, d: 0 } });
+    const rotZ = (v, yaw, pitch) => { const x = v[0] * Math.cos(yaw) + v[2] * Math.sin(yaw), z1 = -v[0] * Math.sin(yaw) + v[2] * Math.cos(yaw); return -v[1] * Math.sin(pitch) + z1 * Math.cos(pitch); };
+    let wrong = 0, pairs = 0;
+    for (const t of [0, 0.5, 1, 2]) {
+      const lay = V.layout(tw, t), tm = V.mesh(tw, lay);
+      const upAt = (ys, j) => { const i0 = tm.idx[j], i1 = tm.idx[j + 1], dx = lay.X[i1] - lay.X[i0], dy = ys[i1] - ys[i0]; return [dy, -dx, 0]; };
+      for (let yaw = -3; yaw <= 3; yaw += 0.3) for (let pitch = -1.4; pitch <= 1.41; pitch += 0.2) {
+        const fc = V.project(tm, { yaw, pitch, zoom: 1 }, { W: 640, H: 300, cx: 320, cy: 150, fit: 1 }).faces;
+        const L3 = { B: 0, T: 1, A: 2 };
+        for (let i = 1; i < fc.length; i++) {
+          const a = fc[i - 1], b = fc[i];
+          if (a.seg !== b.seg || a.body === b.body) continue;
+          const pair = [a.body, b.body].sort().join('');
+          const n = pair === 'BT' ? upAt(lay.yB, a.seg) : upAt(lay.tTop, a.seg);
+          const fromAbove = rotZ(n, yaw, pitch) >= 0;
+          pairs++;
+          if (fromAbove !== (L3[a.body] < L3[b.body])) wrong++;
+        }
+      }
+    }
+    truthy(`3D：同じ区間の層の順は、その2層の境の面のどちら側から見ているかで決まる（${pairs} 組）`, pairs > 1000 && wrong === 0);
+  }
+  truthy('3D：テープは許容応力を超えた所に印（離したあと）', V.mesh(r, V.layout(r, 2)).over.some(Boolean));
+  truthy('3D：貼る前は印なし', !V.mesh(r, V.layout(r, 0)).over.some(Boolean));
 }
 
 if (fails.length) {

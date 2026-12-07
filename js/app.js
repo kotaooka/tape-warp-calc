@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const W = window.WARP;
+  const W = window.WARP, V = window.VIEW3D;
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const sig = (v, d = 3) => {
@@ -114,9 +114,10 @@
     const names = { sigma: '端の応力', eps: '端のひずみ', G: '剥離エネルギー', gap: '隙間' };
     const gov = Object.keys(lim).filter(k => lim[k] !== null).sort((a, b) => lim[a] - lim[b])[0];
     v.innerHTML = `<div class="mark ${res.ok ? 'ok' : 'ng'}">${res.ok ? '○ 貼れます' : '✕ 剥がれるおそれ'}</div>
-      <div class="kpi"><span>反りの合計の上限（A + B）</span><b>${esc(sig(res.S))}</b><small>mm</small></div>
-      <div class="kpi"><span>2枚で等分するときの上限（各）</span><b>${esc(sig(res.S / 2))}</b><small>mm</small></div>
-      <div class="kpi wide"><span>入れた反りの合計（上限を決めているのは${names[gov]}）</span><b>${esc(plain(+res.dsum.toPrecision(12)))}</b><small>mm（上限の${esc(sig(res.dsum / res.S, 2))}倍）</small></div>`;
+      ${res.out.S ? `<div class="kpi"><span>反りの合計の上限（A + B）</span><b>${esc(sig(res.range))}</b><small>mm 超</small><small class="outr" style="display:block;margin:0">浅い反りの範囲では制限なし（式の範囲外）</small></div>
+      <div class="kpi"><span>2枚で等分するときの上限（各）</span><b>${esc(sig(res.range / 2))}</b><small>mm 超</small></div>` : `<div class="kpi"><span>反りの合計の上限（A + B）</span><b>${esc(sig(res.S))}</b><small>mm</small></div>
+      <div class="kpi"><span>2枚で等分するときの上限（各）</span><b>${esc(sig(res.S / 2))}</b><small>mm</small></div>`}
+      <div class="kpi wide"><span>入れた反りの合計${res.out.S ? '（式の範囲 R = ' + esc(sig(res.range)) + ' mm）' : `（上限を決めているのは${names[gov]}）`}</span><b>${esc(plain(+res.dsum.toPrecision(12)))}</b><small>${res.out.S ? 'mm' : `mm（上限の${esc(sig(res.dsum / res.S, 2))}倍）`}</small></div>`;
   }
 
   let copyRows = [];
@@ -140,10 +141,10 @@
     const kPa = v => sig(v * 1000);
     const rows = [
       ['端の応力', `許容 ${plain(+(res.sigAllow * 1000).toPrecision(12))} kPa`, kPa(res.sigma), 'kPa', C.sigma],
-      ['端の引張の合計（片端）', `端から${sig(res.tensionLen, 2)} mmの範囲の合計。端の線荷重 ${sig(res.lineLoad)} N/mm、上限Sのとき ${sig(res.forceAtS)} N`, sig(res.force), 'N', { ok: null }],
+      ['端の引張の合計（片端）', `端から${sig(res.tensionLen, 2)} mmの範囲の合計。端の線荷重 ${sig(res.lineLoad)} N/mm${res.out.S ? '' : `、上限Sのとき ${sig(res.forceAtS)} N`}`, sig(res.force), 'N', { ok: null }],
       [`端のひずみ（伸び ${sig(res.uEnd * 1000)} µm）`, res.epsAllow === null ? '許容ひずみ未入力' : `許容 ${plain(+(res.epsAllow * 100).toPrecision(12))} %`, sig(res.eps * 100), '%', C.eps],
       ['剥離エネルギー', `許容 ${sig(res.Gc / res.sf * 1000)} J/m²（剥離強さ ${plain(res.peel)} N/cm × 2 ÷ 安全率 ${plain(res.sf)}）`, sig(res.G * 1000), 'J/m²', C.G],
-      res.platen ? ['隙間', '平板で挟むので判定しません', sig(res.dsum), 'mm', C.gap] : ['隙間（圧着で閉じるか）', `閉じられる量 ${sig(res.closure)} mm`, sig(res.dsum), 'mm', C.gap]
+      res.platen ? ['隙間', '平板で挟むので判定しません', sig(res.dsum), 'mm', C.gap] : ['隙間（圧着で閉じるか）', res.out.gap ? `閉じられる量 ${sig(res.range)} mm超（式の範囲外。十分に閉じる）` : `閉じられる量 ${sig(res.closure)} mm`, sig(res.dsum), 'mm', C.gap]
     ];
     const ref = [
       res.center && ['中央に隙間ができる向き（参考）', `内側の引張（端から${sig(L / 2 - res.xMin, 2)} mm）`, kPa(res.center.sigma), 'kPa', { ok: res.center.sigma <= res.sigAllow * (1 + 1e-12), ratio: res.center.ratio }],
@@ -154,22 +155,18 @@
       ['項目', '値', '単位', '許容', '判定'],
       ['品番', res.tape.id, '', '', ''], ['反りの形', res.shape === 'end' ? '片端だけ反る' : '弓なり', '', '', ''], ...(res.shape === 'end' ? [['反っている長さ a', res.a, 'mm', '', '']] : []), ['テープ厚 h', res.h, 'mm', '', ''], ['貼る長さ L', L, 'mm', '', ''], ['テープ幅 b', res.b, 'mm', '', ''],
       ['部品Aの反り', res.A.d, 'mm', '', ''], ['部品Bの反り', res.B.d, 'mm', '', ''],
-      ['反りの合計の上限 S', res.S, 'mm', '', ''],
+      ['反りの合計の上限 S', res.out.S ? `>${res.range}` : res.S, 'mm', '', res.out.S ? '式の範囲外' : ''],
       ['端の伸び', res.uEnd * 1000, 'µm', '', ''],
       ['端の応力', res.sigma * 1000, 'kPa', res.sigAllow * 1000, C.sigma.ok ? '○' : '✕'],
       ['端の引張の合計（片端）', res.force, 'N', '', ''],
       ['端の線荷重', res.lineLoad, 'N/mm', '', ''],
       ['端のひずみ', res.eps * 100, '%', res.epsAllow === null ? '' : res.epsAllow * 100, C.eps.ok === null ? '' : C.eps.ok ? '○' : '✕'],
       ['剥離エネルギー', res.G * 1000, 'J/m²', res.Gc / res.sf * 1000, C.G.ok ? '○' : '✕'],
-      ['隙間', res.dsum, 'mm', res.platen ? '' : res.closure, C.gap.ok === null ? '' : C.gap.ok ? '○' : '✕']
+      ['隙間', res.dsum, 'mm', res.platen ? '' : res.out.gap ? `>${res.range}（式の範囲外）` : res.closure, C.gap.ok === null ? '' : C.gap.ok ? '○' : '✕']
     ];
   }
 
-  function nice(v) {
-    if (!(v > 0) || !Number.isFinite(v)) return 1;
-    const e = Math.floor(Math.log10(v)), f = v / 10 ** e;
-    return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * 10 ** e;
-  }
+  const nice = V.nice;
   const niceUp = v => { const e = Math.floor(Math.log10(v)), f = v / 10 ** e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * 10 ** e; };
 
   function drawSide() {
@@ -177,22 +174,9 @@
     document.querySelectorAll('#phase button').forEach(b => b.setAttribute('aria-pressed', String(Math.round(t) === +b.dataset.v)));
     $('t').setAttribute('aria-valuetext', t < 0.5 ? '貼る前' : t < 1.5 ? '圧着' : '離したあと');
     if (res.error) { el.innerHTML = ''; $('scaleNote').textContent = ''; $('sideLegend').innerHTML = ''; return; }
-    const Wd = 640, H = 240, x0 = 40, x1 = Wd - 40, L = res.L, s = (x1 - x0) / L, cy = 124;
-    const sx = x => x0 + (x + L / 2) * s;
-    const hasWarp = res.dsum > 0;
-    const Xw = hasWarp ? nice(40 / (res.dsum * s)) : 1;
-    const umax = Math.max(...res.dist.map(d => Math.abs(d.u)));
-    const Xu = umax > 0 ? nice(26 / (umax * s)) : 1;
-    const tmax = Math.max(res.A.t, res.B.t, res.h);
-    const Xt = nice(22 / (tmax * s));
-    const tA = Math.max(3, res.A.t * s * Xt), tB = Math.max(3, res.B.t * s * Xt), tp = Math.max(3, res.h * s * Xt);
-    const fA = res.A.rigid ? 0 : (1 / res.EIA) / (1 / res.EIA + 1 / res.EIB), fB = 1 - fA;
-    const pre = Math.max(0, 1 - Math.min(t, 1)), rel = Math.max(0, t - 1);
-    const D = res.dist, X = D.map(d => sx(d.x));
-    const bow = (x, d) => d * s * Xw * pre * res.shapeAt(x);
-    const yA = D.map(d => cy - tp / 2 - bow(d.x, res.A.d) - d.u * rel * s * Xu * fA);
-    const yB = D.map(d => cy + tp / 2 + bow(d.x, res.B.d) + d.u * rel * s * Xu * fB);
-    const tTop = D.map((d, i) => rel > 0 ? yA[i] : yB[i] - tp);
+    if (view === '3d') { draw3d(); return; }
+    const lay = V.layout(res, t);
+    const { Wd, H, x0, x1, hasWarp, Xw, Xu, Xt, tA, tB, tp, pre, rel, D, X, yA, yB, tTop } = lay;
     let g = `<svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="横から見た図">`;
     for (let i = 0; i < D.length - 1; i++) {
       const over = rel > 0.5 && D[i].sigma > res.sigAllow;
@@ -215,6 +199,9 @@
     g += `<text x="${x0}" y="${H - 8}" font-family="BIZ UDPGothic" font-size="11" fill="var(--muted)">${t < 0.5 ? '貼る前' : t < 1.5 ? '圧着' : '離したあと'}</text>`;
     g += '</svg>';
     el.innerHTML = g;
+    sideNotes(lay);
+  }
+  function sideNotes({ hasWarp, Xw, Xu, Xt }) {
     const fx = v => `×${v.toLocaleString('ja-JP', { maximumFractionDigits: 6 })}`;
     const parts = [];
     if (hasWarp) parts.push(`反り ${fx(Xw)}`, `テープの伸び ${fx(Xu)}`);
@@ -235,10 +222,79 @@
   const ticks = (hi, n = 5) => { const st = niceUp(hi / n); const a = []; for (let v = 0; v <= hi + st * 1e-6; v += st) a.push(+v.toPrecision(12)); return a; };
   const tickFmt = step => v => v.toLocaleString('ja-JP', { maximumFractionDigits: Math.max(0, -Math.floor(Math.log10(step)) + (step / 10 ** Math.floor(Math.log10(step)) === 1 ? 0 : 1)) });
 
+  const VIEW_KEY = 'tape-warp-calc-view';
+  let view = store.get(VIEW_KEY) === '3d' ? '3d' : 'side';
+  const DEF3 = V.DEFAULT_VIEW;
+  let cam = { ...DEF3 };
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); const n = m ? parseInt(m[1], 16) : 0x888888; return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const shadeOf = (c, k) => `rgb(${c.map(v => Math.round(v * k)).join(',')})`;
+  function draw3d() {
+    const el = $('side');
+    const lay = V.layout(res, t), m = V.mesh(res, lay);
+    const Wd = 640, H = 300;
+    const p = V.project(m, cam, { W: Wd, H, cx: Wd / 2, cy: H / 2, fitView: DEF3 });
+    const col = { A: rgb(css('--ink2')), B: rgb(css('--muted')), T: rgb(css('--ok')), X: rgb(css('--ng')) };
+    let g = `<svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="立体の図（ドラッグで回せます）">`;
+    for (const f of p.faces) {
+      const c = f.body === 'T' ? (f.over ? col.X : col.T) : col[f.body];
+      const pts = f.v.map(i => `${p.pts[i][0].toFixed(1)},${p.pts[i][1].toFixed(1)}`).join(' ');
+      const fill = shadeOf(c, f.shade);
+      g += `<polygon points="${pts}" fill="${fill}" stroke="${fill}" stroke-width=".5" stroke-linejoin="round"/>`;
+    }
+    if (t > 0.03 && t <= 1) g += `<text x="${Wd / 2}" y="20" text-anchor="middle" font-family="BIZ UDPGothic" font-size="12" fill="var(--accent)">${res.platen ? '平板で挟んで圧着' : `圧着 ${esc(plain(res.p))} kPa`}</text>`;
+    if (lay.rel > 0.5) g += `<text x="${Wd - 40}" y="${H - 8}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="${res.checks.sigma.ok ? 'var(--ok)' : 'var(--ng)'}">端の伸び ${esc(sig(res.uEnd * 1000))} µm ／ ${esc(sig(res.sigma * 1000))} kPa</text>`;
+    g += `<text x="40" y="${H - 8}" font-family="BIZ UDPGothic" font-size="11" fill="var(--muted)">${t < 0.5 ? '貼る前' : t < 1.5 ? '圧着' : '離したあと'}</text>`;
+    el.innerHTML = g + '</svg>';
+    sideNotes(lay);
+  }
+  function showView() {
+    document.querySelectorAll('#viewMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
+    $('viewTitle').textContent = view === '3d' ? '立体の図' : '横から見た図';
+    $('note3d').hidden = view !== '3d';
+    $('side').classList.toggle('v3d', view === '3d');
+    if (view === '3d') $('side').tabIndex = 0; else $('side').removeAttribute('tabindex');
+  }
+  document.querySelectorAll('#viewMode button').forEach(b => b.addEventListener('click', () => { view = b.dataset.v; store.set(VIEW_KEY, view); showView(); if (res && !res.error) drawSide(); }));
+  {
+    const el = $('side'), ptrs = new Map();
+    let pinch = 0;
+    const redraw = () => { if (view === '3d' && res && !res.error) draw3d(); };
+    const clampP = v => Math.max(-1.5, Math.min(1.5, v));
+    el.addEventListener('pointerdown', e => { if (view !== '3d' || (e.pointerType === 'mouse' && e.button !== 0)) return; el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); el.classList.add('dragging'); });
+    el.addEventListener('pointermove', e => {
+      if (view !== '3d' || !ptrs.has(e.pointerId)) return;
+      const [px, py] = ptrs.get(e.pointerId);
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size >= 2) {
+        const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * d / pinch));
+        pinch = d;
+      } else {
+        cam.yaw += (e.clientX - px) * 0.01; cam.pitch = clampP(cam.pitch + (e.clientY - py) * 0.01);
+      }
+      redraw();
+    });
+    const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; if (!ptrs.size) el.classList.remove('dragging'); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    el.addEventListener('wheel', e => { if (view !== '3d') return; e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
+    el.addEventListener('dblclick', () => { if (view !== '3d') return; cam = { ...DEF3 }; redraw(); });
+    el.addEventListener('keydown', e => {
+      if (view !== '3d') return;
+      const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
+      if (k) { cam.yaw += k[0]; cam.pitch = clampP(cam.pitch + k[1]); }
+      else if (e.key === '+' || e.key === '=') cam.zoom = Math.min(8, cam.zoom * 1.2);
+      else if (e.key === '-') cam.zoom = Math.max(0.3, cam.zoom / 1.2);
+      else if (e.key === 'Home' || e.key === '0') cam = { ...DEF3 };
+      else return;
+      e.preventDefault(); redraw();
+    });
+  }
+
   function drawRegion() {
     const el = $('region');
     if (res.error) { el.innerHTML = ''; return; }
-    const Wd = 360, H = 290, m = { l: 50, r: 14, t: 12, b: 38 }, S = res.S;
+    const Wd = 360, H = 290, m = { l: 50, r: 14, t: 12, b: 38 }, S = Math.min(res.S, res.range);
     const mx = niceUp(Math.max(S * 1.4, res.A.d * 1.15, res.B.d * 1.15) / 5) * 5;
     const sx = v => m.l + v / mx * (Wd - m.l - m.r), sy = v => H - m.b - v / mx * (H - m.t - m.b);
     const tk = ticks(mx), f = tickFmt(tk[1] - tk[0]);
@@ -247,13 +303,15 @@
     g += `<defs><clipPath id="rc"><rect x="${m.l}" y="${m.t}" width="${Wd - m.l - m.r}" height="${H - m.t - m.b}"/></clipPath></defs><g clip-path="url(#rc)">`;
     const big = mx * 2;
     g += `<polygon points="${sx(0)},${sy(S)} ${sx(big - S)},${sy(big)} ${sx(big)},${sy(big)} ${sx(big)},${sy(big - S)} ${sx(S)},${sy(0)} ${sx(0)},${sy(0)}" fill="var(--s1)" fill-opacity=".08" stroke="var(--s1)" stroke-dasharray="4 3"/>`;
-    g += `<polygon points="${sx(0)},${sy(0)} ${sx(S)},${sy(0)} ${sx(0)},${sy(S)}" fill="var(--ok)" fill-opacity=".35" stroke="var(--ok)"/>`;
+    g += `<polygon points="${sx(0)},${sy(0)} ${sx(S)},${sy(0)} ${sx(0)},${sy(S)}" fill="var(--ok)" fill-opacity=".35" stroke="var(--ok)"${res.out.S ? ' stroke-dasharray="2 3"' : ''}/>`;
+    if (res.out.S) g += `<polygon points="${sx(S)},${sy(0)} ${sx(big)},${sy(0)} ${sx(big)},${sy(big)} ${sx(0)},${sy(big)} ${sx(0)},${sy(S)}" fill="var(--muted)" fill-opacity=".14"/>`;
     g += '</g>';
     const px = sx(res.A.d), py = sy(res.B.d);
     g += `<circle cx="${px}" cy="${py}" r="5" fill="var(--ng)" stroke="var(--surface)" stroke-width="1.5"/>`;
     const right = px > Wd * 0.62;
     g += `<text x="${right ? px - 8 : px + 8}" y="${py - 8}" text-anchor="${right ? 'end' : 'start'}" fill="var(--ng)" font-family="BIZ UDPGothic">入力（${esc(plain(res.A.d))}, ${esc(plain(res.B.d))}）</text>`;
-    g += `<text x="${sx(S) + 4}" y="${sy(0) - 6}" fill="var(--ok)">${esc(sig(S))}</text>`;
+    g += `<text x="${sx(S) + 4}" y="${sy(0) - 6}" fill="var(--ok)">${esc(sig(S))}${res.out.S ? ' 超' : ''}</text>`;
+    if (res.out.S) g += `<text x="${sx(S * 0.62)}" y="${sy(S * 0.62) - 6}" fill="var(--muted)" font-family="BIZ UDPGothic">この先は式の範囲外</text>`;
     el.innerHTML = g + '</svg>';
   }
 
@@ -307,7 +365,7 @@
   function renderExplain() {
     const rows = W.explainRows(res);
     if (!rows.length) { $('live').innerHTML = `<p class="hint">${esc(res.error || '入力を確かめてください。')}</p>`; return; }
-    $('live').innerHTML = `<table class="live">${rows.map(r => `<tr${r.key === 'S' ? ' class="key"' : ''}><th><b>${esc(r.label)}</b><span class="f">${subs(r.formula)}</span><small>= ${subs(r.sub)}</small></th><td>${r.value === Infinity ? '∞' : esc(sig(r.value, 4))}<span class="u">${esc(r.unit)}</span></td></tr>`).join('')}</table>`;
+    $('live').innerHTML = `<table class="live">${rows.map(r => `<tr${r.key === 'S' ? ' class="key"' : ''}><th><b>${esc(r.label)}</b><span class="f">${subs(r.formula)}</span><small>= ${subs(r.sub)}</small></th><td>${r.out ? `${esc(sig(res.range, 3))}<span class="u">${esc(r.unit)} 超</span><span class="outr" style="display:block">式の範囲外</span>` : `${r.value === Infinity ? '∞' : esc(sig(r.value, 4))}<span class="u">${esc(r.unit)}</span>`}</td></tr>`).join('')}</table>`;
   }
   function render() { res = W.analyze(readInputs()); renderVerdict(); renderResults(); renderExplain(); if (tab === 'calc') renderView(); }
 
@@ -348,6 +406,7 @@
   function applyTheme(v) {
     if (v === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = v;
     $('themeBtn').textContent = THEME_LABEL[v];
+    if (res && !res.error && view === '3d' && tab === 'calc') draw3d();
   }
   $('themeBtn').addEventListener('click', () => {
     theme = THEMES[(THEMES.indexOf(theme) + 1) % 3];
@@ -356,8 +415,9 @@
   });
   window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === null) { theme = readTheme(); applyTheme(theme); } });
   applyTheme(theme);
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (res && !res.error && view === '3d' && tab === 'calc') draw3d(); }); } catch (e) { }
 
-  fill(); showTab(); render();
+  fill(); showView(); showTab(); render();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => {

@@ -117,6 +117,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 #mech svg { max-height: 380px; }
 .figure .hd { cursor: grab; }
 .figure.dragging, .figure.dragging .hd { cursor: grabbing; }
+#side.v3d { cursor: grab; }
+#side.v3d.dragging { cursor: grabbing; }
+#side:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.outr { color: var(--muted); font-size: .8rem; }
 #plot svg { cursor: ew-resize; }
 .slider { display: flex; flex-direction: column; gap: 6px; }
 .slider input[type="range"] { width: 100%; accent-color: var(--accent); }
@@ -286,10 +290,11 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
     <div class="col">
       <div class="box">
         <div class="row" style="justify-content:space-between">
-          <h2>横から見た図</h2>
+          <div class="row"><h2 id="viewTitle">横から見た図</h2><div class="seg" id="viewMode" role="group" aria-label="図の見せ方"><button type="button" data-v="side" aria-pressed="true">側面</button><button type="button" data-v="3d" aria-pressed="false">3D</button></div></div>
           <div class="seg" id="phase" role="group" aria-label="貼る流れ"><button type="button" data-v="0" aria-pressed="false">貼る前</button><button type="button" data-v="1" aria-pressed="false">圧着</button><button type="button" data-v="2" aria-pressed="true">離したあと</button></div>
         </div>
         <div class="figure" id="side"></div>
+        <p class="hint" id="note3d" hidden>ドラッグで回す・ホイールやピンチで拡大・ダブルクリックで元の向き（図を選んで矢印キーでも回せます）。計算は板の幅の向きに一様とみなす1次元のモデルなので、3Dは横から見た図を立体にした見せ方です。幅の向きの反りやねじれは表しません。</p>
         <div class="slider">
           <input type="range" id="t" min="0" max="200" value="200" aria-label="貼る流れの位置">
           <div class="row"><button class="btn" type="button" id="play">貼る流れを動かす</button><span class="hint" id="scaleNote"></span></div>
@@ -364,6 +369,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
       <h3>6. 反りの合計の上限 S</h3>
       <p>応力・ひずみ・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例します。それぞれが許容値にちょうど達する反りの合計を出し、いちばん小さいものが上限 S です。片方の反りが 0 ならもう片方は S まで、等分するなら各 S/2 までです。</p>
+      <p>式は反りが浅いことを前提にしています。反りの合計の範囲の目安を R = L/100（片端の形は a/50）とし、上限や圧着で閉じられる隙間が R を超えたときは、数字の代わりに「R mm 超（式の範囲外）」と出します。これは「浅い反りの範囲では、その判定では制限がない」という意味で、R を超えた反りが貼れるという意味ではありません。</p>
       <div class="eq">S = min( 応力の上限, ひずみの上限, 剥離エネルギーの上限, 隙間の上限 )</div>
 
       <h3>7. 今の入力での計算</h3>
@@ -387,6 +393,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
 <script src="js/tape-data.js"></script>
 <script src="js/warp.js"></script>
+<script src="js/view3d.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

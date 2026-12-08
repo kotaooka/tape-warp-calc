@@ -388,6 +388,43 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   truthy('3D：貼る前は印なし', !V.mesh(r, V.layout(r, 0)).over.some(Boolean));
 }
 
+// 英語版（/en/）
+{
+  const fs = require('fs');
+  const path = require('path');
+  const EN = require('../tools/make-en.js');
+  const { scan } = require('../tools/i18n-scan.js');
+  const DICT = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'i18n', 'en.json'), 'utf8'));
+  const built = EN.build();
+  const onDisk = f => { try { return fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return null; } };
+  const visible = html => html.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>|<script(?! type="application\/ld\+json")[\s\S]*?<\/script>/g, '');
+  const same = (name, got, exp) => { n++; try { require('assert').deepStrictEqual(got, exp); } catch (e) { fails.push(`${name}: ${JSON.stringify(got).slice(0, 600)}`); } };
+  same('英語版：index.html の文に全部訳がある', built.missing, []);
+  truthy('英語版：en/index.html が作り直されている', onDisk('en/index.html') === built.html);
+  truthy('英語版：js/i18n-en.js が作り直されている', onDisk('js/i18n-en.js') === built.js);
+  same('英語版：en/index.html に日本語が残っていない（言語のリンクを除く）', visible(built.html).replace('>日本語</a>', '></a>').split('\n').filter(l => EN.JA.test(l)), []);
+  const lits = scan();
+  same('英語版：JS のテンプレート文字列に日本語を直接書かない', lits.templates.map(x => x.file + ': ' + x.text.slice(0, 80)), []);
+  same('英語版：JS の日本語の文に全部訳がある', [...new Set(lits.strings.filter(s => EN.JA.test(s.text) && !(s.text in DICT)).map(s => s.text))], []);
+  const usedKeys = new Set([...built.used, ...lits.strings.map(s => s.text)]);
+  same('英語版：使っていない訳が無い', Object.keys(DICT).filter(k => !usedKeys.has(k)), []);
+  const ph = s => (s.match(/\{\d+\}/g) || []).sort().join();
+  same('英語版：訳に日本語が混ざらず、{0} などの差し込みが原文と同じ', Object.entries(DICT).filter(([k, v]) => EN.JA.test(v) || ph(v) !== ph(k)).map(([k]) => k), []);
+  {
+    global.I18N_EN = DICT;
+    global.document = { documentElement: { lang: 'en' } };
+    delete require.cache[require.resolve('../js/i18n.js')];
+    require('../js/i18n.js');
+    const en = [global.I18N.t('隙間 {0} mm', '0.5'), global.I18N.t('GT7102')];
+    global.document.documentElement.lang = 'ja';
+    delete require.cache[require.resolve('../js/i18n.js')];
+    require('../js/i18n.js');
+    const ja = global.I18N.t('隙間 {0} mm', '0.5');
+    delete global.document; delete global.I18N; delete global.I18N_EN;
+    same('英語版：t() が訳と差し込みを返す', [en, ja], [['Gap 0.5 mm', 'GT7102'], '隙間 0.5 mm']);
+  }
+}
+
 if (fails.length) {
   console.log(fails.join('\n'));
   console.log(`\n${fails.length} / ${n} 件が不一致`);

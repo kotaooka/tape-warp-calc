@@ -11,6 +11,8 @@
   };
 
   const A_MIN = 0.01;
+  // 画面の文の訳（js/i18n.js）。Node では差し込みだけ行う
+  const t = (s, ...a) => (root.I18N ? root.I18N.t(s, ...a) : s.replace(/\{(\d+)\}/g, (m, i) => (a[i] === undefined ? m : String(a[i]))));
 
   function flexural(E, nu, B, t) {
     if (E === Infinity) return Infinity;
@@ -235,31 +237,32 @@
     if (!r || r.error) return [];
     const f = v => !Number.isFinite(v) ? '∞' : Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3).replace(/\.?0+e/, 'e').replace('e-', ' × 10^-') : String(+v.toPrecision(4));
     const ei = (P, n) => P.rigid
-      ? { key: `EI${n}`, label: `部品${n}の曲げ剛性`, formula: `EI_${n} = ∞（剛体）`, sub: '剛体として扱う', value: Infinity, unit: 'N·mm²' }
-      : { key: `EI${n}`, label: `部品${n}の曲げ剛性`, formula: `EI_${n} = E·B·t³ / (12(1 − ν²))`, sub: `${f(P.E)} × ${f(P.B)} × ${f(P.t)}³ / (12 × (1 − ${f(P.nu)}²))`, value: r[`EI${n}`], unit: 'N·mm²' };
+      ? { key: `EI${n}`, label: t('部品{0}の曲げ剛性', n), formula: t('EI_{0} = ∞（剛体）', n), sub: t('剛体として扱う'), value: Infinity, unit: 'N·mm²' }
+      : { key: `EI${n}`, label: t('部品{0}の曲げ剛性', n), formula: `EI_${n} = E·B·t³ / (12(1 − ν²))`, sub: `${f(P.E)} × ${f(P.B)} × ${f(P.t)}³ / (12 × (1 − ${f(P.nu)}²))`, value: r[`EI${n}`], unit: 'N·mm²' };
     const end = r.shape === 'end';
     const inv = `1/${f(r.EIA)} + 1/${f(r.EIB)}`.replace(/1\/∞/g, '0');
     const ks = r.ks, uE = r.uEnd;
     const lim = r.limits;
     const rows = [
       ei(r.A, 'A'), ei(r.B, 'B'),
-      { key: 'k', label: 'テープのばね定数（長さ1mmあたり）', formula: 'k = (E_t / h)·b', sub: `(${f(r.Et)} / ${f(r.h)}) × ${f(r.b)}`, value: r.k, unit: 'N/mm²' },
-      { key: 'beta', label: '板とテープの硬さの比', formula: 'β = [k(1/EI_A + 1/EI_B) / 4]^(1/4)', sub: `[${f(r.k)} × (${inv}) / 4]^(1/4)`, value: r.beta, unit: '1/mm' },
-      { key: 'betaL', label: '長さの目安（4より大きいと端だけで支える）', formula: 'βL', sub: `${f(r.beta)} × ${f(r.L)}`, value: r.betaL, unit: '' },
+      { key: 'k', label: t('テープのばね定数（長さ1mmあたり）'), formula: 'k = (E_t / h)·b', sub: `(${f(r.Et)} / ${f(r.h)}) × ${f(r.b)}`, value: r.k, unit: 'N/mm²' },
+      { key: 'beta', label: t('板とテープの硬さの比'), formula: 'β = [k(1/EI_A + 1/EI_B) / 4]^(1/4)', sub: `[${f(r.k)} × (${inv}) / 4]^(1/4)`, value: r.beta, unit: '1/mm' },
+      { key: 'betaL', label: t('長さの目安（4より大きいと端だけで支える）'), formula: 'βL', sub: `${f(r.beta)} × ${f(r.L)}`, value: r.betaL, unit: '' },
       end
-        ? { key: 'kappa', label: '戻ろうとする曲率', formula: 'κ = 2(δ_A + δ_B) / a²', sub: `2 × ${f(r.dsum)} / ${f(r.a)}²`, value: r.kappa, unit: '1/mm' }
-        : { key: 'kappa', label: '戻ろうとする曲率', formula: 'κ = 8(δ_A + δ_B) / L²', sub: `8 × ${f(r.dsum)} / ${f(r.L)}²`, value: r.kappa, unit: '1/mm' },
-      { key: 'uEnd', label: '端の伸び', formula: 'u⁗ + 4β⁴u = 0 を解いた端の値 u_端', sub: `長い板なら κ / (2β²) = ${f(r.kappa / (2 * r.beta ** 2) * 1000)} µm`, value: uE * 1000, unit: 'µm' },
-      { key: 'sigma', label: '端の応力', formula: 'σ = (E_t / h)·u_端', sub: `(${f(r.Et)} MPa / ${f(r.h)} mm) × ${f(uE)} mm × 1000（MPa → kPa）`, value: ks * uE * 1000, unit: 'kPa' },
-      { key: 'sigAllow', label: '許容応力（入力の値）', formula: 'σ ≤ 許容応力', sub: `${f(r.sigAllow * 1000)} kPa`, value: r.sigAllow * 1000, unit: 'kPa' },
-      { key: 'eps', label: '端のひずみ', formula: 'ε = u_端 / h', sub: `${f(uE)} mm / ${f(r.h)} mm × 100（→ %）`, value: uE / r.h * 100, unit: '%' },
-      ...(r.epsAllow === null ? [] : [{ key: 'epsAllow', label: '許容ひずみ（入力の値）', formula: 'ε ≤ 許容ひずみ', sub: `${f(r.epsAllow * 100)} %`, value: r.epsAllow * 100, unit: '%' }]),
-      { key: 'G', label: '剥離エネルギー', formula: 'G = ½·(E_t / h)·u_端²', sub: `0.5 × (${f(r.Et)} / ${f(r.h)}) × ${f(uE)}² × 1000（N/mm → J/m²）`, value: r.G * 1000, unit: 'J/m²' },
-      { key: 'Gallow', label: '許容の剥離エネルギー', formula: 'G_c / 安全率 = 2P / 安全率', sub: `2 × ${f(r.peel)} N/cm ÷ 10（→ N/mm）÷ ${f(r.sf)} × 1000（→ J/m²）`, value: r.Gc / r.sf * 1000, unit: 'J/m²' }
+        ? { key: 'kappa', label: t('戻ろうとする曲率'), formula: 'κ = 2(δ_A + δ_B) / a²', sub: `2 × ${f(r.dsum)} / ${f(r.a)}²`, value: r.kappa, unit: '1/mm' }
+        : { key: 'kappa', label: t('戻ろうとする曲率'), formula: 'κ = 8(δ_A + δ_B) / L²', sub: `8 × ${f(r.dsum)} / ${f(r.L)}²`, value: r.kappa, unit: '1/mm' },
+      { key: 'uEnd', label: t('端の伸び'), formula: t('u⁗ + 4β⁴u = 0 を解いた端の値 u_端'), sub: t('長い板なら κ / (2β²) = {0} µm', f(r.kappa / (2 * r.beta ** 2) * 1000)), value: uE * 1000, unit: 'µm' },
+      { key: 'sigma', label: t('端の応力'), formula: t('σ = (E_t / h)·u_端'), sub: t('({0} MPa / {1} mm) × {2} mm × 1000（MPa → kPa）', f(r.Et), f(r.h), f(uE)), value: ks * uE * 1000, unit: 'kPa' },
+      { key: 'sigAllow', label: t('許容応力（入力の値）'), formula: t('σ ≤ 許容応力'), sub: `${f(r.sigAllow * 1000)} kPa`, value: r.sigAllow * 1000, unit: 'kPa' },
+      { key: 'eps', label: t('端のひずみ'), formula: t('ε = u_端 / h'), sub: t('{0} mm / {1} mm × 100（→ %）', f(uE), f(r.h)), value: uE / r.h * 100, unit: '%' },
+      ...(r.epsAllow === null ? [] : [{ key: 'epsAllow', label: t('許容ひずみ（入力の値）'), formula: t('ε ≤ 許容ひずみ'), sub: `${f(r.epsAllow * 100)} %`, value: r.epsAllow * 100, unit: '%' }]),
+      { key: 'G', label: t('剥離エネルギー'), formula: t('G = ½·(E_t / h)·u_端²'), sub: t('0.5 × ({0} / {1}) × {2}² × 1000（N/mm → J/m²）', f(r.Et), f(r.h), f(uE)), value: r.G * 1000, unit: 'J/m²' },
+      { key: 'Gallow', label: t('許容の剥離エネルギー'), formula: t('G_c / 安全率 = 2P / 安全率'), sub: t('2 × {0} N/cm ÷ 10（→ N/mm）÷ {1} × 1000（→ J/m²）', f(r.peel), f(r.sf)), value: r.Gc / r.sf * 1000, unit: 'J/m²' }
     ];
-    if (!r.platen) rows.push({ out: r.out.gap, key: 'closure', label: '圧着で閉じられる隙間', formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? `板のたわみが R = ${f(r.range)} を超えるので式の範囲外（十分に閉じる）。テープ ${f(r.closureTape)}（p = ${f(r.p)} kPa）` : `板 ${f(r.closurePlate)} + テープ ${f(r.closureTape)}（p = ${f(r.p)} kPa）`, value: r.closure, unit: 'mm' });
+    if (!r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
     const names = { sigma: '応力', eps: 'ひずみ', G: '剥離エネルギー', gap: '隙間' };
-    rows.push({ out: r.out.S, key: 'S', label: '反りの合計の上限', formula: 'S = 各判定の上限のうち最小', sub: Object.keys(lim).filter(k => lim[k] !== null).map(k => `${names[k]} ${r.out[k] ? `${f(r.range)} 超（範囲外）` : f(lim[k])}`).join('、') + `。式の範囲 R = ${r.shape === 'end' ? 'a/50' : 'L/100'} = ${f(r.range)}`, value: r.S, unit: 'mm' });
+    const parts = Object.keys(lim).filter(k => lim[k] !== null).map(k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`));
+    rows.push({ out: r.out.S, key: 'S', label: t('反りの合計の上限'), formula: t('S = 各判定の上限のうち最小'), sub: t('{0}。式の範囲 R = {1} = {2}', parts.join(t('、')), r.shape === 'end' ? 'a/50' : 'L/100', f(r.range)), value: r.S, unit: 'mm' });
     return rows;
   }
 

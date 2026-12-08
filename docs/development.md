@@ -5,13 +5,18 @@
 ## ファイル構成
 
 ```
-index.html             画面（スタイルを含む）
+index.html             画面（スタイルを含む）。日本語版
+en/index.html          英語版の画面。tools/make-en.js が index.html と i18n/en.json から作る（手で直さない）
+i18n/en.json           英語の訳（日本語の文 → 英語の文の辞書）
+js/i18n.js             画面の文を <html lang> に合わせて訳す I18N.t()。{0} などに値を差し込む
+js/i18n-en.js          英語の辞書（window.I18N_EN）。tools/make-en.js が作る（手で直さない）
 js/tape-data.js        GT7100 の品番・厚さ・180° 剥離・せん断の表、樹脂の代表値、許容応力の選択肢。Node でも読み込み可
 js/warp.js             計算（曲げ剛性、2 枚の梁を Winkler 床でつないだ戻りの解、隙間、判定と上限、例の値）。Node でも読み込み可
 js/app.js              画面処理（入力、判定の表、横から見た図と再生、許容域の図、伸びの分布、テーマ、入力の保存、Service Worker の登録）
 sw.js                  オフライン用のキャッシュ処理（Service Worker）
 manifest.webmanifest   アプリとして追加するための設定
-og.png                 SNS 共有用の画像（tools/make_og.py で作る）
+og.png / og-en.png     SNS 共有用の画像（tools/make_og.py で作る。英語は --en）
+README.en.md           英語の README
 icons/                 アプリアイコン（tools/make_icons.py で作る）
 docs/screenshots/      README 用のスクリーンショット（tools/screenshots.py で撮る）
 tests/test.js          検算テスト
@@ -24,7 +29,16 @@ design/                合意したデザイン案
 ## 更新して公開するとき
 
 - GitHub Pages は main ブランチのルートを公開しています
-- 公開しているファイルを変えたら `sw.js` の `VERSION` を上げる
+- 公開しているファイルを変えたら `sw.js` の `VERSION` を上げる。新しいファイルは `ASSETS` に足す
+
+## 英語版
+
+- 画面の文を変えたら、`i18n/en.json` に訳を足して `node tools/make-en.js` を実行する。訳が無い文があると、一覧を出して終了コード 1 で止まる
+- `js/` の画面の文は `t('日本語の文')` で囲む。値は `t('隙間 {0} mm', x)` のように `{0}` で差し込む（テンプレート文字列に日本語を直接書かない）。`js/warp.js` の解説の表の文も同じ（Node では差し込みだけ行う）。材質・試験条件などの名前は `js/tape-data.js` に日本語で置き、画面に出すときに `t()` で訳す
+- `index.html` の文は、`<b>`・`<sub>`・`<strong>`・`<tspan>` などを中に含む段落（p・li・td・label・SVG の text など）は中身を丸ごと 1 つの文として辞書に置く（タグごと訳す）。それ以外は文字の部分ごと
+- 英語は数値と単位の間を空け（`20 °C`）、生成のときに改行しない空白（U+00A0）に置き換える。英語版では数値に桁区切りを入れない（`app.js` の `loc`）
+- `node tests/test.js` が、訳の漏れ・使っていない訳・生成したファイルの食い違い・英語版に残った日本語・`{0}` の不一致を確かめる
+- 画面の動作は `node tools/check-en.js`（Playwright）で確かめる。日本語版と英語版に同じ入力（正常・境界・不正）を入れて数値が一致すること、全部の選択肢・反りの形・圧着の方法・図の見せ方・貼る流れ・ボタン・解説タブのあとで英語版に日本語が残らないこと、言語のリンク、コンソールのエラー
 
 ## テスト
 
@@ -90,11 +104,13 @@ python tools/screenshots.py [FONT_DIR]
 ```
 
 - Python は 3.11 以上。スクリプトが一時的な HTTP サーバーを立ててページを開き、Google Fonts への要求を FONT_DIR のフォントで返す
+- 日本語版のあとに英語版（`en-*.png`）も撮る
 
 ### `tools/make_og.py`・`tools/make_icons.py`
 
 ```
-python tools/make_og.py [TTF のフォルダ]
+python tools/make_og.py [TTF のフォルダ]        # og.png
+python tools/make_og.py --en [TTF のフォルダ]   # og-en.png
 python tools/make_icons.py
 ```
 

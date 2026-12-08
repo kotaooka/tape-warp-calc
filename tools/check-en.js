@@ -1,0 +1,148 @@
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const { JA } = require('./make-en');
+
+const ROOT = path.resolve(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const KEY = 'tape-warp-calc-inputs';
+
+function serve() {
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const f = path.join(ROOT, p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' });
+    res.end(fs.readFileSync(f));
+  });
+  return new Promise(r => srv.listen(0, '127.0.0.1', () => r(srv)));
+}
+
+const BASE = {
+  tape: 'GT7108', cond: 'high', sub: 'min', press: 'roller', shape: 'bow', allow: 'static',
+  Et: '0.4', L: '150', b: '12', p: '100', a: '40', sigmaAllow: '1.7', epsAllow: '', sf: '2',
+  A_mat: 'PC', A_E: '2400', A_nu: '0.37', A_t: '2', A_B: '30', A_d: '0.3',
+  B_mat: 'ABS', B_E: '2300', B_nu: '0.35', B_t: '3', B_B: '30', B_d: '0.2'
+};
+const CASES = [
+  {},
+  { shape: 'end', a: '40', A_d: '0.5', B_d: '0.1' },
+  { shape: 'end', a: '150', press: 'platen' },
+  { allow: 'dynamic', epsAllow: '20', cond: 'aging', sub: 'paint', tape: 'GT7140' },
+  { allow: 'custom', sigmaAllow: '1000', Et: '0.05', A_d: '0.01', B_d: '0' },
+  { B_mat: 'rigid', tape: 'GT7102', A_d: '0.05', B_d: '0' },
+  { A_mat: 'custom', A_E: '70000', A_nu: '0.3', A_t: '1', L: '1200', b: '25', A_B: '50', B_B: '50' },
+  { Et: '0.0005', L: '40', A_d: '1', B_d: '0.8' },
+  { A_d: '3', B_d: '2', sub: 'pvc', cond: 'water' },
+  { L: '', b: 'x', A_nu: '0.6', a: '0' },
+  { A_mat: 'rigid', B_mat: 'rigid' },
+  { b: '40' },
+  { shape: 'end', a: '200' },
+  { L: '１５０', A_d: '０.３' }
+];
+
+async function state(page) {
+  return page.evaluate(() => {
+    const nums = s => (s.replace(/,/g, '').match(/[-−+]?\d+(\.\d+)?(e[-+]?\d+)?/g) || []);
+    const td = sel => [...document.querySelectorAll(sel)].map(e => nums(e.textContent));
+    return {
+      verdict: nums(document.getElementById('verdict').querySelectorAll('b').length ? [...document.getElementById('verdict').querySelectorAll('b')].map(b => b.textContent).join(' ') : ''),
+      mark: document.querySelector('#verdict .mark').className,
+      res: td('#res td'),
+      live: td('#live td'),
+      msgs: document.querySelectorAll('#msgs .msg').length,
+      bad: [...document.querySelectorAll('main .bad')].map(e => e.id),
+      region: !!document.querySelector('#region svg'),
+      paths: document.querySelectorAll('#dist polyline, #region polygon').length
+    };
+  });
+}
+
+async function leftovers(page) {
+  return page.evaluate(re => {
+    const ja = new RegExp(re);
+    const out = [];
+    const text = document.body.innerText.replace('日本語', '');
+    text.split('\n').forEach(l => { if (ja.test(l)) out.push(l); });
+    document.querySelectorAll('svg text').forEach(el => { if (ja.test(el.textContent)) out.push('svg: ' + el.textContent); });
+    document.querySelectorAll('[aria-label],[title],[placeholder],[alt],[aria-valuetext],optgroup[label]').forEach(el => {
+      for (const a of ['aria-label', 'title', 'placeholder', 'alt', 'label', 'aria-valuetext']) { const v = el.getAttribute(a); if (v && ja.test(v)) out.push(`${a}=${v}`); }
+    });
+    document.querySelectorAll('option').forEach(o => { if (ja.test(o.textContent)) out.push(o.textContent); });
+    for (const id of ['toast', 'scaleNote', 'distNote', 'partsHint', 'viewTitle', 'play']) { const el = document.getElementById(id); if (el && ja.test(el.textContent)) out.push(`#${id}: ${el.textContent}`); }
+    if (ja.test(document.title)) out.push(document.title);
+    return out;
+  }, JA.source);
+}
+
+(async () => {
+  const srv = await serve();
+  const base = `http://127.0.0.1:${srv.address().port}/`;
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
+  const errors = [];
+  const problems = [];
+  const open = async (url, st, tab = 'calc') => {
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errors.push(`${url}: ${e.message}`));
+    page.on('console', m => { if (m.type() === 'error') errors.push(`${url}: ${m.text()}`); });
+    await page.goto(base);
+    await page.evaluate(([k, v, t]) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('tape-warp-calc-tab', JSON.stringify(t)); localStorage.setItem('tape-warp-calc-view', JSON.stringify('side')); }, [KEY, st, tab]);
+    await page.goto(base + url);
+    return page;
+  };
+  let compared = 0;
+  for (const c of CASES) {
+    const st = { ...BASE, ...c };
+    const ja = await open('', st), en = await open('en/', st);
+    const a = await state(ja), b = await state(en);
+    if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`数値が違う ${JSON.stringify(c)}\n  ja ${JSON.stringify(a)}\n  en ${JSON.stringify(b)}`);
+    compared++;
+    for (const tab of ['calc', 'explain']) {
+      if (tab === 'explain') await en.click('#tab-explain');
+      for (const v of ['side', '3d']) {
+        if (tab === 'calc') { await en.click(`#viewMode button[data-v="${v}"]`); }
+        for (const p of ['0', '1', '2']) {
+          if (tab === 'calc') await en.click(`#phase button[data-v="${p}"]`);
+          const left = await leftovers(en);
+          if (left.length) problems.push(`英語版に日本語が残る ${JSON.stringify(c)} ${tab} ${v} ${p}: ${left.join(' | ')}`);
+          if (tab === 'explain') break;
+        }
+        if (tab === 'explain') break;
+      }
+    }
+    await ja.close(); await en.close();
+  }
+  const en = await open('en/', null);
+  const selects = await en.evaluate(() => [...document.querySelectorAll('main select')].map(s => [s.id, [...s.options].map(o => o.value)]));
+  let options = 0;
+  for (const [id, vals] of selects) {
+    for (const v of vals) {
+      await en.selectOption('#' + id, v);
+      options++;
+      const left = await leftovers(en);
+      if (left.length) problems.push(`英語版に日本語が残る（${id} = ${v}）: ${left.join(' | ')}`);
+    }
+    await en.click('#example');
+  }
+  const clicks = ['#shape button[data-v="end"]', '#press button[data-v="platen"]', '#viewMode button[data-v="3d"]', '#play', '#play', '#copy', '#shape button[data-v="bow"]', '#press button[data-v="roller"]', '#viewMode button[data-v="side"]', '#example', '#clear', '#copy', '#tab-explain', '#tab-calc', '#themeBtn', '#themeBtn', '#themeBtn'];
+  for (const b of clicks) {
+    await en.click(b);
+    const left = await leftovers(en);
+    if (left.length) problems.push(`英語版に日本語が残る（${b} の後）: ${left.join(' | ')}`);
+  }
+  const link = await en.evaluate(() => { const a = document.querySelector('a.lang'); return [a.getAttribute('href'), a.textContent, document.querySelector('a.home').getAttribute('href'), document.documentElement.lang]; });
+  if (link[0] !== '../' || link[1] !== '日本語' || link[2] !== 'https://kotaooka.github.io/qc-workbench/en/' || link[3] !== 'en') problems.push('言語のリンクが違う: ' + link);
+  const ja = await open('', null);
+  const jlink = await ja.evaluate(() => { const a = document.querySelector('a.lang'); return [a.getAttribute('href'), a.textContent, a.getAttribute('hreflang')]; });
+  if (jlink.join() !== 'en/,English,en') problems.push('日本語版の言語のリンクが違う: ' + jlink);
+  await browser.close();
+  srv.close();
+  errors.forEach(e => problems.push('コンソールのエラー ' + e));
+  console.log(`日英の数値の比較 ${compared} 組、選択肢 ${options} 件、ボタン ${clicks.length} 回のあとの表示を確認`);
+  if (problems.length) { problems.forEach(p => console.log('✕ ' + p)); process.exit(1); }
+  console.log('問題なし');
+})();

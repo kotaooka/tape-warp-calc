@@ -7,6 +7,13 @@ NAME = ["両面テープの", "反り許容計算"]
 SUBTITLE = ["反った樹脂板を貼ったあと、", "テープの端に掛かる力から許容量を求める"]
 CHIPS = [["3M GT7100", "弾性床上の梁"], ["剥離応力 / 伸び", "許容域の図"]]
 FIG_W = 400
+EN = "--en" in sys.argv
+if EN:
+    sys.argv.remove("--en")
+    OUT = "og-en.png"
+    NAME = ["Double-Sided", "Tape Warp", "Calculator"]
+    SUBTITLE = ["Allowable warp of bonded plates,", "from the force at the tape edge"]
+    CHIPS = [["3M GT7100", "Elastic foundation"], ["Peel stress / Strain", "Bondable range"]]
 
 
 def figure(d, font):
@@ -31,7 +38,7 @@ def figure(d, font):
         d.line([(x * K, (tt - 92) * K), (x * K, (tt - 62) * K)], fill=(243, 176, 76), width=4 * K)
         d.polygon([((x - 9) * K, (tt - 92) * K), ((x + 9) * K, (tt - 92) * K), (x * K, (tt - 106) * K)], fill=(243, 176, 76))
     lf = font("Regular", 20)
-    d.text(((x0 + x1) / 2 * K, (tb + 58) * K), "端のテープが伸びる", font=lf, fill=SOFT, anchor="mm")
+    d.text(((x0 + x1) / 2 * K, (tb + 58) * K), "Tape edge stretches" if EN else "端のテープが伸びる", font=lf, fill=SOFT, anchor="mm")
 
 
 # ---- ここから下は QC Workbench の og 画像で共通（qc-workbench-new-tool の references/images.md） ----

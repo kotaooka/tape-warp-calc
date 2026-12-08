@@ -6,12 +6,16 @@
 <title>両面テープの反り許容計算ツール｜GT7100・剥離応力・テープの伸び・隙間</title>
 <meta name="description" content="3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求める。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸び・剥離エネルギーと、圧着で隙間が閉じるかを判定し、反りの許容量と許容域の図を出す">
 <link rel="canonical" href="https://kotaooka.github.io/tape-warp-calc/">
+<link rel="alternate" hreflang="ja" href="https://kotaooka.github.io/tape-warp-calc/">
+<link rel="alternate" hreflang="en" href="https://kotaooka.github.io/tape-warp-calc/en/">
+<link rel="alternate" hreflang="x-default" href="https://kotaooka.github.io/tape-warp-calc/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="QC Workbench">
 <meta property="og:title" content="両面テープの反り許容計算ツール｜GT7100・剥離応力・テープの伸び・隙間">
 <meta property="og:description" content="3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求める。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸び・剥離エネルギーと、圧着で隙間が閉じるかを判定し、反りの許容量と許容域の図を出す">
 <meta property="og:url" content="https://kotaooka.github.io/tape-warp-calc/">
 <meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
 <meta property="og:image" content="https://kotaooka.github.io/tape-warp-calc/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -26,6 +30,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "WebApplication", "name": "両面テープの反り許容計算", "description": "3MのアクリルフォームテープGT7100シリーズで樹脂の平板2枚を貼るとき、それぞれの反りがどこまでなら貼れるかを求める。反った板を平らに貼ったあとの戻り力でテープの端に掛かる応力・伸び・剥離エネルギーと、圧着で隙間が閉じるかを判定し、反りの許容量と許容域の図を出す", "url": "https://kotaooka.github.io/tape-warp-calc/", "inLanguage": "ja", "applicationCategory": "BusinessApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "JPY"}}
+</script>
 <script>
   try { const t = localStorage.getItem("qc-workbench-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) { }
 </script>
@@ -76,7 +83,8 @@ header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border
 .brand .home { font-size: .78rem; color: var(--muted); text-decoration: none; margin-right: -6px; }
 .brand .home:hover { color: var(--accent); text-decoration: underline; }
 .brand .crumb { font-size: .78rem; color: var(--muted); margin-right: -6px; }
-.brand .theme { margin-left: auto; }
+.brand .acts { margin-left: auto; display: flex; gap: 8px; }
+.brand .lang { text-decoration: none; }
 .lead { margin: 0; color: var(--ink2); font-size: .88rem; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
 .panel { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -130,7 +138,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .readout b { font: 500 1rem var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .readout small { font-size: .72rem; color: var(--muted); }
 table.res { border-collapse: collapse; width: 100%; font-size: .9rem; }
-table.res th { text-align: left; font-weight: 400; color: var(--ink2); padding: 5px 8px 5px 0; }
+table.res th { text-align: left; font-weight: 400; color: var(--ink2); padding: 5px 8px 5px 0; overflow-wrap: anywhere; }
 table.res th small { display: block; color: var(--muted); font-size: .74rem; }
 table.res td { font-family: var(--f-num); font-variant-numeric: tabular-nums; padding: 5px 0; text-align: right; white-space: nowrap; }
 table.res td .u { color: var(--muted); font-size: .8rem; margin-left: 3px; }
@@ -222,7 +230,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
     <div class="brand">
       <a class="home" href="https://kotaooka.github.io/qc-workbench/" title="QC Workbench（ツール一覧）へ戻る">QC Workbench</a><span class="crumb" aria-hidden="true">›</span><h1>両面テープの反り許容計算</h1>
       <span class="std">3M GT7100 ／ 弾性床上の梁</span>
-      <button class="btn theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button>
+      <span class="acts"><a class="btn lang" href="en/" hreflang="en" lang="en">English</a><button class="btn theme" id="themeBtn" type="button" aria-label="表示テーマを切り替え">表示：自動</button></span>
     </div>
     <nav class="tabs" id="tabsNav" role="tablist" aria-label="表示">
       <button role="tab" id="tab-calc" aria-controls="calcPanel" aria-selected="true" data-tab="calc" type="button">計算</button>
@@ -391,6 +399,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 </main>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
+<script src="js/i18n.js"></script>
 <script src="js/tape-data.js"></script>
 <script src="js/warp.js"></script>
 <script src="js/view3d.js"></script>

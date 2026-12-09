@@ -467,6 +467,7 @@ for (const c of EXP.bolt) {
   const M = kap / C;
   const ex = W.explainRows(r);
   rel('解説：板を平らにするモーメント M = κ / (1/EI_A + 1/EI_B)', ex.find(x => x.key === 'M').value, M, 1e-12);
+  truthy('解説：ピンでは 6M/(ℓ·b²) の目安を出さない', !W.explainRows(W.analyze({ ...boltInput(c), support: 'pin' })).some(x => x.key === 'sigRigid'));
   rel('解説：βb が小さいときの縁の応力の目安 6M/(ℓ·b²)', ex.find(x => x.key === 'sigRigid').value, 6 * M / (30 * 144) * 1000, 1e-12);
   {
     const Lx = 1e8, inp = { ...boltInput(c), Et: 0.004, b: 6, L: Lx, A: { mat: 'PC', t: 2, B: 30, d: 0.3 * (Lx / 150) ** 2 }, B: { mat: 'ABS', t: 3, B: 30, d: 0.2 * (Lx / 150) ** 2 } };

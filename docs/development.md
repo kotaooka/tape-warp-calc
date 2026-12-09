@@ -77,6 +77,7 @@ python tests/make_expected.py
 - 参考（初版の既定 1.0 MPa の根拠）：3M「VHB Tapes Technical Data」2011 p.7（4941 系 G = 0.3 MPa）、Salmon ほか 2013 PSTC Table 1（G23F の Prony 級数）、Hennage 2004 Fig. 4.3-1
 - 弾性床上の梁：M. Hetényi「Beams on Elastic Foundation」（半無限梁の端のモーメント）
 - 隙間の閉じられる量：等分布荷重を受ける片持ち梁の先端のたわみ qa⁴/(8EI)（材料力学の教科書の公式）に、テープの圧縮 p·h/E を足したもの
+- 片端ボルトの形：途中の範囲 [s1, s2] だけに等分布荷重 q を受ける片持ち梁の任意の点のたわみは、集中荷重の公式 y = P·s²(3x − s)/(6EI)（s ≤ x）、P·x²(3s − x)/(6EI)（s > x）（Roark's Formulas for Stress and Strain の片持ち梁の表、材料力学の教科書の公式）を荷重の範囲で積分したもの。固定（u = u′ = 0）とピン（u = 0、曲げモーメント 0）の境界条件、縁の応力の目安 6M/(ℓb²)（長方形断面の断面係数 ℓb²/6 で M を割ったもの）も同じく教科書の公式。反りの形をボルトの所で接線が平らな片持ちの形（端の隙間 4δ）とみなすのはこのツールの仮定（SPEC.md）
 - 剥離に要るエネルギー G_c = 2P：剥離角 θ の剥離試験のエネルギー解放率 G = P(1 − cos θ)（Kendall 1975）で θ = 180° としたもの
 - 樹脂の弾性率（ISO 527、23°C）：
   - PC 2400：Covestro Makrolon 2405（https://protolabs.com/media/t1on53hr/makrolon-2405.pdf）

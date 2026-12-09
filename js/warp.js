@@ -327,7 +327,7 @@
         : { key: 'kappa', label: t('戻ろうとする曲率'), formula: 'κ = 8(δ_A + δ_B) / L²', sub: `8 × ${f(r.dsum)} / ${f(r.L)}²`, value: r.kappa, unit: '1/mm' },
       ...(bolt ? [
         { key: 'M', label: t('板を平らにしておくモーメント'), formula: 'M = κ / (1/EI_A + 1/EI_B)', sub: `${f(r.kappa)} / (${inv})`, value: r.M, unit: 'N·mm' },
-        { key: 'sigRigid', label: t('テープが板を平らに留めていて、帯の中で板が曲がらないとき（βb が小さいとき）の縁の応力の目安'), formula: 'σ ≈ 6M / (ℓ·b²)', sub: t('6 × {0} / ({1} × {2}²) × 1000（MPa → kPa）', f(r.M), f(r.ell), f(r.b)), value: 6 * r.M / (r.ell * r.b * r.b) * 1000, unit: 'kPa' }
+        ...(r.support === 'clamp' ? [{ key: 'sigRigid', label: t('ボルトの所が固定で、テープの帯が板より十分回りにくく、帯の中で板が曲がらないとき（βb が小さいとき）の縁の応力の目安（ピンでは使えない）'), formula: 'σ ≈ 6M / (ℓ·b²)', sub: t('6 × {0} / ({1} × {2}²) × 1000（MPa → kPa）', f(r.M), f(r.ell), f(r.b)), value: 6 * r.M / (r.ell * r.b * r.b) * 1000, unit: 'kPa' }] : [])
       ] : []),
       bolt
         ? { key: 'uEnd', label: t('テープの範囲でいちばん大きい伸び'), formula: t('u⁗ + 4β⁴u = 0（テープの範囲）と u⁗ = 0（ほか）を、ボルトで u = 0・{0} として解いた最大 u_端', r.support === 'pin' ? "u″ = κ" : "u′ = 0"), sub: t('板の端から {0} mm の所', f(r.L / 2 - r.xMax)), value: uE * 1000, unit: 'µm' }

@@ -425,6 +425,74 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   }
 }
 
+// ボルト＋横向きのテープ（tests/make_expected.py：scipy の solve_ivp で 2 本の梁を別々に、ボルトから端へ積分する射撃法で解いた値）
+const TAPE_OF_H = { 0.4: 'GT7104', 0.8: 'GT7108', 2: 'GT7120' };
+const boltInput = c => ({
+  ...W.EXAMPLE, mount: 'bolt', support: c.support, tape: TAPE_OF_H[c.h], Et: c.Et, L: c.L, b: c.b, ell: c.ell, e: c.e,
+  shape: c.a === null ? 'bow' : 'end', a: c.a === null ? 40 : c.a,
+  A: { mat: 'PC', t: 2, B: 30, d: c.dA }, B: c.EIB === null ? { mat: 'rigid', t: 3, B: 30, d: c.dB } : { mat: 'ABS', t: 3, B: 30, d: c.dB }
+});
+for (const c of EXP.bolt) {
+  const r = W.analyze(boltInput(c));
+  truthy(`${c.name} は解析できる`, !r.error);
+  if (r.error) continue;
+  const big = Math.max(...c.u.map(Math.abs));
+  c.x.forEach((x, i) => {
+    n++;
+    const got = r.uAt(x - c.L / 2), d = Math.abs(got - c.u[i]);
+    if (Math.abs(c.u[i]) > 0.05 * big) maxRel = Math.max(maxRel, d / Math.abs(c.u[i]));
+    if (!(d <= 1e-4 * big)) fails.push(`${c.name} u(${x}): 計算 ${got} / 期待 ${c.u[i]}`);
+  });
+  const inPatch = c.x.map((x, i) => [x, c.u[i]]).filter(([x]) => x >= c.x1 - 1e-9 && x <= c.x2 + 1e-9).map(([, u]) => u);
+  truthy(`${c.name} テープの範囲のいちばん大きい伸び ≥ 期待の点の最大`, r.uEnd >= Math.max(...inPatch) * (1 - 1e-6));
+  rel(`${c.name} 応力 = (E/h)·いちばん大きい伸び`, r.sigma, c.Et / c.h * r.uEnd, 1e-12);
+  rel(`${c.name} 逆の向きの応力 = (E/h)·いちばん小さい伸び`, r.center.sigma, -c.Et / c.h * Math.min(0, r.uMin), 1e-12);
+  check(`${c.name} 式の範囲 R`, r.range, c.a === null ? c.L / 100 : c.a / 50, 1e-12);
+  if (c.support === 'pin') {
+    check(`${c.name} ピンは隙間を判定しない`, r.limits.gap, null);
+    const m = 4000, x1 = c.x1, dx = c.b / m; let mom = 0, sc = 0;
+    for (let i = 0; i <= m; i++) { const x = x1 + i * dx, w = i === 0 || i === m ? 1 : i % 2 ? 4 : 2, u = r.uAt(x - c.L / 2); mom += w * x * u; sc += w * Math.abs(x * u); }
+    truthy(`${c.name} ピンの回りのテープの力のモーメントは 0`, Math.abs(mom) < 1e-7 * sc);
+  }
+}
+{
+  const c = EXP.bolt.find(x => x.name === 'ボルト 固定 弓なり 例');
+  const r = W.analyze(boltInput(c));
+  const kap = 8 * 0.5 / 150 ** 2, C = 1 / c.EIA + 1 / c.EIB;
+  const q = 0.1 * c.ell, x1 = c.x1, x2 = c.x2, m = 4000;
+  const defl = x => { let s = 0; const ds = (x2 - x1) / m; for (let i = 0; i <= m; i++) { const t = x1 + i * ds, w = i === 0 || i === m ? 1 : i % 2 ? 4 : 2; s += w * (t <= x ? q * t * t * (3 * x - t) / 6 : q * x * x * (3 * t - x) / 6); } return s * ds / 3 * C; };
+  const lim = Math.min(...[x1, x2].map(x => (defl(x) + 0.1 * 0.8 / 0.4) / (8 / 150 ** 2 * x * x / 2)));
+  rel('ボルト固定：隙間の上限 = 縁の隙間をテープの所だけの圧着で閉じられる反りの合計（内側・外側の厳しい方）', r.limits.gap, lim, 1e-6);
+  check('ボルト固定：元の形は端で 4 × 反りの合計（弓なり）', r.shapeAt(75), 4, 1e-12);
+  const M = kap / C;
+  const ex = W.explainRows(r);
+  rel('解説：板を平らにするモーメント M = κ / (1/EI_A + 1/EI_B)', ex.find(x => x.key === 'M').value, M, 1e-12);
+  truthy('解説：ピンでは 6M/(ℓ·b²) の目安を出さない', !W.explainRows(W.analyze({ ...boltInput(c), support: 'pin' })).some(x => x.key === 'sigRigid'));
+  rel('解説：βb が小さいときの縁の応力の目安 6M/(ℓ·b²)', ex.find(x => x.key === 'sigRigid').value, 6 * M / (30 * 144) * 1000, 1e-12);
+  {
+    const Lx = 1e8, inp = { ...boltInput(c), Et: 0.004, b: 6, L: Lx, A: { mat: 'PC', t: 2, B: 30, d: 0.3 * (Lx / 150) ** 2 }, B: { mat: 'ABS', t: 3, B: 30, d: 0.2 * (Lx / 150) ** 2 } };
+    const st = W.analyze(inp), Mx = st.M;
+    truthy('βb が十分小さい（テープの帯の中で板が曲がらない）', st.beta * 6 < 0.2);
+    truthy('板の回りにくさに比べてテープの帯が十分硬い（板を平らに留めておける）', st.k * 6 ** 3 / 12 * (1 / st.EIA + 1 / st.EIB) * Lx > 4000);
+    truthy('その両方のとき、縁の応力は 6M/(ℓ·b²) に1%以内で近づく', Math.abs(st.sigma / (6 * Mx / (30 * 36)) - 1) <= 0.01);
+  }
+  const pn = W.analyze({ ...boltInput(c), support: 'pin' });
+  truthy('ピンは固定より厳しい（例）', pn.sigma > r.sigma);
+  check('全長に沿う形では解説にモーメントの行が無い', !!W.explainRows(W.analyze(W.EXAMPLE)).find(x => x.key === 'M'), false);
+  const bad = (k, v, key = k) => truthy(`ボルト：不正な入力 ${k}=${JSON.stringify(v)} はエラー`, (W.analyze({ ...boltInput(c), [k]: v }).bad || []).includes(key));
+  bad('ell', 31); bad('ell', 0); bad('e', -1); bad('e', 140); bad('support', 'weld'); bad('mount', 'glue');
+  check('ボルト：テープ幅 + 端からの距離 = L ちょうどは計算できる', !W.analyze({ ...boltInput(c), e: 138 }).error, true);
+  const lay = V.layout(r, 2), mm = V.mesh(r, lay);
+  const tz = mm.verts.filter((_, i) => mm.body[i] === 'T').map(v => v[2]);
+  rel('3D：横向きのテープの横の長さは ℓ', Math.max(...tz) - Math.min(...tz), 30 * lay.s, 1e-9);
+  const tf = mm.faces.filter(f => f.body === 'T');
+  const xs = tf.flatMap(f => f.v.map(i => mm.verts[i][0] + lay.Wd / 2));
+  const sx = x => lay.x0 + x * lay.s;
+  truthy('3D：テープはテープの範囲の中だけに描く', tf.length > 0 && Math.min(...xs) >= sx(c.x1) - 1e-6 && Math.max(...xs) <= sx(c.x2) + 1e-6);
+  truthy('分布の点：テープの印はテープの範囲の中だけ、範囲の外にも点がある（横から見た図用）', r.dist.filter(d => d.tape).every(d => d.x >= c.x1 - 75 - 1e-9 && d.x <= c.x2 - 75 + 1e-9) && r.dist.some(d => !d.tape) && r.dist.filter(d => d.tape).length >= 40);
+  truthy('全長に沿う形は全部の点がテープ', W.analyze(W.EXAMPLE).dist.every(d => d.tape));
+}
+
 if (fails.length) {
   console.log(fails.join('\n'));
   console.log(`\n${fails.length} / ${n} 件が不一致`);

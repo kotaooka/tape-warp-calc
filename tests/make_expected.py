@@ -117,8 +117,106 @@ CURL = [
 ]
 
 
+def bolt_beams(EIA, EIB, k, L, x1, x2, xj, kA, kB, support):
+    """片端（x = 0）をボルトで留め、x1〜x2 だけにテープがある 2 本の梁を、x = 0 から L へ積分する射撃法で解く。
+    元の曲率は x > xj だけにある（弓なりは xj = 0）。各梁の状態は [w, θ, M, V]、w' = θ、θ' = M/EI + κ(x)、M' = V、
+    V' = ∓k(wA − wB)（テープのある範囲だけ）。A は上の板で曲率 +κA、B は下の板で曲率 −κB。
+    固定：x = 0 で A・B とも w = θ = 0、M・V の 4 つが未知。ピン：A は w = θ = 0（並進と回転を止める）・M = 0、
+    B は w = 0・M = 0 で θB が未知、A・B の V も未知（3 つ）。右端は A・B とも M = V = 0（ピンでは 4 つのうち 1 つは
+    全体の釣り合いで自動的に満たされるので、最小二乗で解いて残差が 0 であることを確かめる）。
+    EIB が無限大なら B は動かず、ボルトで留めた自分の反りの形 wB(x) = −κB·(x − xj)²/2（x > xj）のまま。
+    固定なら A の M・V、ピンなら A の θ・V が未知で、右端の A の M = V = 0 で決める。
+    実装（開き u の 1 本の式、モーメントの和が 0 であることを使う）とは別に、2 本を別々に解く。"""
+    from scipy.integrate import solve_ivp
+    rigid = not np.isfinite(EIB)
+
+    def kap(x, which):
+        return (kA if which == 0 else kB) if x > xj else 0.0
+
+    def wB0(x):
+        return -kB * (x - xj) ** 2 / 2 if x > xj else 0.0
+
+    def rhs(x, y, on_k, with_kappa):
+        kk = k if on_k else 0.0
+        wA, tA, MA, VA = y[0:4]
+        ka = kap(x, 0) if with_kappa else 0.0
+        if rigid:
+            u = wA - (wB0(x) if with_kappa else 0.0)
+            return [tA, MA / EIA + ka, VA, -kk * u]
+        wB, tB, MB, VB = y[4:8]
+        kb = kap(x, 1) if with_kappa else 0.0
+        u = wA - wB
+        return [tA, MA / EIA + ka, VA, -kk * u, tB, MB / EIB - kb, VB, kk * u]
+
+    br = sorted(set([0.0, L, x1, x2] + ([xj] if 0 < xj < L else [])))
+
+    def run(y0, with_kappa, xs=()):
+        y = np.array(y0, dtype=float)
+        vals = {}
+        for a_, b_ in zip(br[:-1], br[1:]):
+            mid = (a_ + b_) / 2
+            on_k = x1 <= mid <= x2
+            sol = solve_ivp(lambda x, yy: rhs(x, yy, on_k, with_kappa and mid > xj), (a_, b_), y, method="DOP853", rtol=1e-13, atol=1e-16, dense_output=True)
+            for x in xs:
+                if a_ <= x <= b_ and x not in vals:
+                    vals[x] = sol.sol(x)
+            y = sol.y[:, -1]
+        return y, vals
+
+    n = 4 if rigid else 8
+    if rigid:
+        unk = [2, 3] if support == "clamp" else [1, 3]
+        cond = [2, 3]
+    else:
+        unk = [2, 3, 6, 7] if support == "clamp" else [3, 5, 7]
+        cond = [2, 3, 6, 7]
+    base_end, _ = run(np.zeros(n), True)
+    Mx = np.zeros((len(cond), len(unk)))
+    for jx, uix in enumerate(unk):
+        e = np.zeros(n); e[uix] = 1.0
+        end, _ = run(e, False)
+        Mx[:, jx] = end[cond]
+    coef, *_ = np.linalg.lstsq(Mx, -base_end[cond], rcond=None)
+    resid = np.abs(Mx @ coef + base_end[cond]).max()
+    assert resid < 1e-9 * max(1.0, np.abs(base_end[cond]).max()), resid
+    y0 = np.zeros(n)
+    for c, uix in zip(coef, unk):
+        y0[uix] = c
+
+    def u(xs):
+        _, vals = run(y0, True, list(xs))
+        return np.array([vals[x][0] - (wB0(x) if rigid else vals[x][4]) for x in xs])
+    return u
+
+
+E_PC = 2400 * 30 * 2**3 / 12 / (1 - 0.37**2)
+E_ABS = 2300 * 30 * 3**3 / 12 / (1 - 0.35**2)
+BOLT = [
+    {"name": "ボルト 固定 弓なり 例", "EIA": E_PC, "EIB": E_ABS, "Et": 0.4, "h": 0.8, "ell": 30, "L": 150, "b": 12, "e": 0, "a": None, "support": "clamp"},
+    {"name": "ボルト 固定 片端 a40", "EIA": E_PC, "EIB": E_ABS, "Et": 0.4, "h": 0.8, "ell": 30, "L": 150, "b": 12, "e": 0, "a": 40, "support": "clamp"},
+    {"name": "ボルト 固定 端から 20", "EIA": E_PC, "EIB": E_ABS, "Et": 0.4, "h": 0.8, "ell": 25, "L": 120, "b": 19, "e": 20, "a": None, "support": "clamp"},
+    {"name": "ボルト 固定 相手が剛体", "EIA": E_PC, "EIB": float("inf"), "Et": 0.4, "h": 0.8, "ell": 30, "L": 150, "b": 12, "e": 0, "a": None, "support": "clamp"},
+    {"name": "ボルト 固定 柔らかいテープ", "EIA": E_PC, "EIB": E_ABS, "Et": 0.01, "h": 2.0, "ell": 30, "L": 80, "b": 6, "e": 0, "a": None, "support": "clamp"},
+    {"name": "ボルト 固定 硬いテープ", "EIA": E_PC, "EIB": E_ABS, "Et": 5.0, "h": 0.4, "ell": 30, "L": 150, "b": 25, "e": 5, "a": None, "support": "clamp"},
+    {"name": "ボルト ピン 弓なり 例", "EIA": E_PC, "EIB": E_ABS, "Et": 0.4, "h": 0.8, "ell": 30, "L": 150, "b": 12, "e": 0, "a": None, "support": "pin"},
+    {"name": "ボルト ピン 片端 a60 端から 10", "EIA": E_PC, "EIB": E_ABS, "Et": 0.4, "h": 0.8, "ell": 30, "L": 150, "b": 19, "e": 10, "a": 60, "support": "pin"},
+    {"name": "ボルト ピン 相手が剛体", "EIA": E_PC, "EIB": float("inf"), "Et": 0.4, "h": 0.8, "ell": 30, "L": 150, "b": 12, "e": 0, "a": None, "support": "pin"},
+]
+
+
 def main():
-    out = {"two": [], "rigid": [], "curl": []}
+    out = {"two": [], "rigid": [], "curl": [], "bolt": []}
+    for c in BOLT:
+        L, a = c["L"], c["a"]
+        xj = 0.0 if a is None else L - a
+        span = L if a is None else a
+        f = 8 if a is None else 2
+        kA, kB = f * 0.3 / span ** 2, f * 0.2 / span ** 2
+        k = c["Et"] / c["h"] * c["ell"]
+        x2 = L - c["e"]; x1 = x2 - c["b"]
+        u = bolt_beams(c["EIA"], c["EIB"], k, L, x1, x2, xj, kA, kB, c["support"])
+        xs = sorted(set(np.linspace(x1, x2, 9).tolist() + np.linspace(0, x1, 5).tolist() + ([L] if c["e"] > 0 else [])))
+        out["bolt"].append({**c, "EIB": None if not np.isfinite(c["EIB"]) else c["EIB"], "dA": 0.3, "dB": 0.2, "k": k, "x1": x1, "x2": x2, "x": xs, "u": u(xs).tolist()})
     for c in CURL:
         kA, kB = 2 * 0.3 / c["a"] ** 2, 2 * 0.2 / c["a"] ** 2
         u = curl_beams(c["EIA"], c["EIB"], c["k"], c["L"], c["a"], kA, kB)
@@ -140,6 +238,8 @@ def main():
     print(f"{OUT.name} を書き出した")
     for c in out["two"] + out["curl"]:
         print(c["name"], round(c["betaL"], 2), c["u"][-1])
+    for c in out["bolt"]:
+        print(c["name"], [round(v * 1000, 3) for v in c["u"]])
 
 
 if __name__ == "__main__":

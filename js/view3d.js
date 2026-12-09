@@ -29,13 +29,15 @@
 
   function mesh(res, lay, maxSeg = 100) {
     const n = lay.D.length, step = Math.max(1, Math.ceil((n - 1) / maxSeg));
-    const idx = [];
-    for (let i = 0; i < n; i += step) idx.push(i);
-    if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+    const tp = i => lay.D[i].tape !== false;
+    const set = new Set([n - 1]);
+    for (let i = 0; i < n; i += step) set.add(i);
+    for (let i = 1; i < n; i++) if (tp(i) !== tp(i - 1)) { set.add(i); set.add(i - 1); }
+    const idx = [...set].sort((p, q) => p - q);
     const verts = [], body = [], keys = [];
     const cx = lay.Wd / 2;
     const add = (x, y, z, b) => { verts.push([x - cx, y - lay.cy, z]); body.push(b); return verts.length - 1; };
-    const hA = res.A.B * lay.s / 2, hB = res.B.B * lay.s / 2, hT = res.b * lay.s / 2;
+    const hA = res.A.B * lay.s / 2, hB = res.B.B * lay.s / 2, hT = (res.mount === 'bolt' ? res.ell : res.b) * lay.s / 2;
     idx.forEach(i => {
       const X = lay.X[i], k = {};
       k.AT = [add(X, lay.yA[i] - lay.tA, -hA, 'A'), add(X, lay.yA[i] - lay.tA, hA, 'A')];
@@ -48,17 +50,22 @@
     });
     const over = idx.slice(0, -1).map(i => lay.rel > 0.5 && lay.D[i].sigma > res.sigAllow);
     const faces = [];
+    const segTape = idx.slice(0, -1).map((i, j) => { for (let m = i; m <= idx[j + 1]; m++) if (!tp(m)) return false; return true; });
     const box = (b, top, bot, cls) => {
+      const on = j => b !== 'T' || segTape[j];
       for (let j = 0; j < keys.length - 1; j++) {
+        if (!on(j)) continue;
         const p = keys[j], q = keys[j + 1], o = b === 'T' && over[j];
         faces.push({ seg: j, body: b, kind: 'top', over: o, v: [p[top][0], q[top][0], q[top][1], p[top][1]], n0: [0, -1, 0] });
         faces.push({ seg: j, body: b, kind: 'bottom', over: o, v: [p[bot][0], p[bot][1], q[bot][1], q[bot][0]], n0: [0, 1, 0] });
         faces.push({ seg: j, body: b, kind: 'side', over: o, v: [p[top][1], q[top][1], q[bot][1], p[bot][1]], n0: [0, 0, 1] });
         faces.push({ seg: j, body: b, kind: 'side', over: o, v: [p[top][0], p[bot][0], q[bot][0], q[top][0]], n0: [0, 0, -1] });
       }
-      const f = keys[0], l = keys[keys.length - 1];
-      faces.push({ seg: 0, body: b, kind: 'end', over: b === 'T' && over[0], v: [f[top][0], f[top][1], f[bot][1], f[bot][0]], n0: [-1, 0, 0] });
-      faces.push({ seg: keys.length - 2, body: b, kind: 'end', over: b === 'T' && over[over.length - 1], v: [l[top][0], l[bot][0], l[bot][1], l[top][1]], n0: [1, 0, 0] });
+      for (let j = 0; j < keys.length - 1; j++) {
+        if (!on(j)) continue;
+        if (j === 0 || !on(j - 1)) { const f = keys[j]; faces.push({ seg: j, body: b, kind: 'end', over: b === 'T' && over[j], v: [f[top][0], f[top][1], f[bot][1], f[bot][0]], n0: [-1, 0, 0] }); }
+        if (j === keys.length - 2 || !on(j + 1)) { const l = keys[j + 1]; faces.push({ seg: j, body: b, kind: 'end', over: b === 'T' && over[j], v: [l[top][0], l[bot][0], l[bot][1], l[top][1]], n0: [1, 0, 0] }); }
+      }
     };
     box('A', 'AT', 'A');
     box('T', 'T', 'TB');

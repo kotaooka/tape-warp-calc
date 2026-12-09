@@ -37,6 +37,7 @@ It checks the stress, elongation, and peel energy at the tape edge from the spri
 <img src="docs/screenshots/en-before.png" width="480" alt="Side view (before bonding)">
 <img src="docs/screenshots/en-end.png" width="480" alt="Side view (curl at one end, after release)">
 <img src="docs/screenshots/en-3d.png" width="480" alt="3D view (after release)">
+<img src="docs/screenshots/en-bolt.png" width="480" alt="Side view (bolt at one end + tape across the other end, before bonding)">
 <img src="docs/screenshots/en-explain.png" width="480" alt="Guide tab (figures and formulas)">
 <img src="docs/screenshots/en-mobile.png" width="200" alt="Phone screen (dark)">
 </p>
@@ -50,7 +51,7 @@ When a warped plate is pressed flat and bonded with double-sided tape, it tries 
 ### Inputs
 
 - **Tape**: product (12 types from GT7102 to GT7140; thicknesses from the TDS), the test condition for the 180° peel adhesion (initial, normal, high temperature 80 °C, heat aging, warm water) and substrate (painted panel, PVC panel, or the lower of the two), and the foam modulus
-- **Application**: bond length L (along the warp), tape width b, warp shape (bow, or curl at one end with the curled length a), and the pressing method (roller or hand pressure, or clamping between flat plates) with the application pressure
+- **Application**: tape layout (along the full length, or a bolt at one end + tape across the other end), bond length L (along the warp; from the bolt to the end for the bolt layout), tape width b, warp shape (bow, or curl at one end with the curled length a), and the pressing method (roller or hand pressure, or clamping between flat plates) with the application pressure. For the bolt layout, also the tape length across ℓ (blank for the plate width), the distance e from the end to the tape, and the bolt condition (clamped or pinned)
 - **Parts A and B**: material (typical values for PP, ABS, PC, PMMA, PC/ABS, PA6, POM, PS, PVC, and PBT, custom, or rigid), modulus and Poisson's ratio, thickness, width, and warp δ (for a bow, how far the center of length L lifts when the plate lies on a surface plate; for a curl, how far the curled end lifts from the flat part)
 - **Allowables**: allowable stress (static load 1.7 kPa, dynamic load 85 kPa, or custom), allowable strain (optional), and the peel safety factor
 
@@ -66,7 +67,7 @@ When a warped plate is pressed flat and bonded with double-sided tape, it tries 
 
 ### Warp direction
 
-The check uses the direction where the plates touch at the center and have gaps at both ends. In this direction the tape at the edges is pulled after release, which is the worst case for peeling. In the direction with a gap at the center, the tape at the edges is compressed and tension appears a little inside the edge (about 21 % of the edge value for long plates). For two plates warped the same way, only the difference in warp matters. For the one-end curl, the check uses the direction where the curled ends of the two plates open apart. Both plates are assumed to curl over the same length a at the same end.
+The check uses the direction where the plates touch at the center and have gaps at both ends. In this direction the tape at the edges is pulled after release, which is the worst case for peeling. In the direction with a gap at the center, the tape at the edges is compressed and tension appears a little inside the edge (about 21 % of the edge value for long plates). For two plates warped the same way, only the difference in warp matters. For the one-end curl, the check uses the direction where the curled ends of the two plates open apart. Both plates are assumed to curl over the same length a at the same end. For the bolt layout, the check uses the direction where the free ends of the two plates open apart, and the opposite direction (the other tape edge is pulled) is shown for reference.
 
 ## Calculation definitions
 
@@ -77,6 +78,7 @@ The Guide tab shows the figures, formulas, and intermediate values with the curr
 - Edge stress σ = (E<sub>tape</sub>/h)·u<sub>end</sub>, strain u<sub>end</sub>/h, and peel energy G = ½·(E<sub>tape</sub>/h)·u<sub>end</sub>². G is compared with G<sub>c</sub> = 2P from the 180° peel adhesion P, divided by the safety factor
 - The total edge tension is the stress integrated over the tape width from the edge to where the elongation reaches 0 (F = (E<sub>tape</sub>/h)·b·∫u dx). The springback is not an external force, so tension and compression in the tape add up to 0. Peeling is governed by the local stress at the edge, so this value is shown for reference and not used in the checks
 - The gap is compared with the amount pressing can close: the cantilever deflection p·b·(L/2)⁴/(8EI) for both plates (p·b·a⁴/(8EI) with a cantilever of length a for the one-end curl), plus the tape compression p·h / E<sub>tape</sub>
+- **Bolt at one end + tape across the other end**: the plates are fastened together by a bolt, and near the other end a tape of width b is applied across the plate over a length ℓ. The same equation for u(x) is solved with u⁗ + 4β⁴u = 0 (k = (E<sub>tape</sub>/h)·ℓ) only inside the tape strip and u⁗ = 0 elsewhere; at the bolt either clamped (u = 0, u′ = 0) or pinned (u = 0, u″ = κ), zero bending moment and shear force at the free end, and at segment boundaries continuous opening, slope, and shear force with the bending moment jumping by the warp. The warp δ is measured over L, and the plate is treated as a cantilever whose tangent is flat at the bolt (gap 4δ at the end). The checks use the largest elongation in the strip. The strip carries the moment that keeps the plates flat, M = κ/(1/EI<sub>A</sub> + 1/EI<sub>B</sub>), so when the plates do not bend within the strip (small βb) the edge stress is about 6M/(ℓ·b²): inversely proportional to b², and not lowered by a longer L. The gap is checked only when clamped, by whether the cantilever deflection under p·ℓ on the tape only, plus the tape compression, closes the original gap at both edges of the strip. With a pin, the plates rotate at the bolt and close, so the gap is not checked
 
 Sources of the defaults:
 
@@ -94,17 +96,18 @@ Sources of the defaults:
 - **The foam modulus is not an official value.** Results depend strongly on it (the edge stress is roughly proportional to the square root of the modulus). Replace it with a measured value or one from a 3M application engineer. The modulus changes a lot with time and temperature (it drops over time and rises at low temperature)
 - Results are elastic values right after bonding. The foam relaxes over time (as stated in the TDS), so the springback force becomes smaller in the long run
 - The static and dynamic load allowables are averages over the whole tape. This tool compares them with the maximum at the edge, so the check is on the safe side
-- Only warp in one direction (bow and one-end curl) is handled. The one-end curl is treated as a uniform arc, and the curled length a is the same for both plates. Warp in two directions, twist, bending across the plate width, frame-shaped or spot bonding, differential thermal expansion, and external loads are not included
+- Only warp in one direction (bow and one-end curl) is handled. The one-end curl is treated as a uniform arc, and the curled length a is the same for both plates. Warp in two directions, twist, bending across the plate width, frame-shaped or spot bonding (other than the bolt + cross tape layout), deformation around the bolt hole or variation in bolt tightening, differential thermal expansion, and external loads are not included
 - Warp is treated as a shallow arc. When warp exceeds 1 % of the length (2 % of the curled length a for the one-end curl), the error grows. When a limit or the closable gap exceeds this range, the tool shows "outside model range" (meaning that check sets no limit within shallow warp)
 - Low surface energy plastics such as PP and PE need a primer or surface treatment (3M documents). The peel adhesion values are for the substrates in the TDS tests (automotive painted panels and PVC panels with adhesion promoter)
 
 ## Verification
 
-The calculation is implemented without external libraries and has verification tests (665 checks) that run on GitHub Actions on every push.
+The calculation is implemented without external libraries and has verification tests (856 checks) that run on GitHub Actions on every push.
 
 - The TDS table values (thickness of 12 products, 180° peel adhesion under 10 conditions, and shear strength under 6 conditions, 204 values in total) are checked against values copied separately from the PDF
 - The elongation distribution between the two plates is checked against an independent Python solution (scipy `solve_bvp`) of the fourth-order differential equations of the two beams, written without this tool's code (4 combinations, βL = 1.9 to 14.6, 6 points each, plus 2 with a rigid part). The largest relative difference is 1.0×10⁻¹⁰
 - The elongation distribution for the one-end curl is checked against an independent Python solution (scipy `solve_ivp`) that integrates the two beams from the left end to the right end by the shooting method with the curvature given for each segment (7 combinations, a/L = 0.05 to 0.9, βL = 1.9 to 14.6, 9 points each, plus 1 with a rigid part; the rigid part is held fixed in its own warped shape). The largest relative difference is 1.1×10⁻⁹. Tests also confirm that a = L matches the bow solution, that a long curl (βa > 20) matches the semi-infinite beam result κ/(2β²), that tension and compression balance, that the largest elongation over the whole length is at the curled end, and that very long plates (L = 10⁵ to 10⁶ mm) still give the tension zone predicted by the semi-infinite beam
+- The elongation for the bolt + cross tape layout is checked against values solved in Python without this tool's code (scipy `solve_ivp`, shooting the two beams from the bolt to the end): 9 combinations (6 clamped, 3 pinned; bow and curl; e = 0 to 20 mm; βb = 0.18 to 5.4; two with a rigid partner), 120 points in all. The largest relative difference is 1.4×10⁻⁸. Tests also confirm that with a pin the first moment of the elongation in the strip is zero (moment balance about the bolt), that the closable gap when clamped matches numerical integration, and that for small βb with the strip holding the plates flat the edge stress approaches 6M/(ℓ·b²) within 1 %
 - For long plates (βL > 20), the edge deflection κ0 / (2β²) and the inner minimum −e<sup>−π/2</sup>·κ0 / (2β²) match the closed-form solution for a semi-infinite beam with an end moment (Hetényi)
 - The closable gap is checked against the cantilever deflection formula qa⁴/(8EI) plus the tape compression
 - The total edge tension is checked against the semi-infinite beam closed form κ0/(2β³)·e<sup>−π/4</sup>·sin(π/4) (tension zone π/(4β)), and the tension and compression in the tape balance (the integral over the whole length is 0)

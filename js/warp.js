@@ -4,7 +4,7 @@
 
   const EXAMPLE = {
     tape: 'GT7108', cond: 'high', sub: 'min', Et: 0.4,
-    L: 150, b: 12, press: 'roller', p: 100, shape: 'bow', a: 40,
+    L: 150, b: 12, press: 'roller', p: 100, shape: 'bow', a: 40, mount: 'strip', support: 'clamp', ell: null, e: 0,
     A: { mat: 'PC', E: 2400, nu: 0.37, t: 2, B: 30, d: 0.3 },
     B: { mat: 'ABS', E: 2300, nu: 0.35, t: 3, B: 30, d: 0.2 },
     allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2
@@ -74,11 +74,16 @@
     return x;
   }
 
-  function piecewise(beta, xs, kap) {
+  function piecewise(beta, xs, kap, fnd = null, left = 'free') {
     const lam = [[-beta, beta], [beta, beta]];
     const pw = (l, n) => { let re = 1, im = 0; for (let i = 0; i < n; i++) [re, im] = [re * l[0] - im * l[1], re * l[1] + im * l[0]]; return [re, im]; };
     const P = lam.map(l => [0, 1, 2, 3].map(n => pw(l, n)));
+    const FALL = [[1, 1, 1, 1], [0, 1, 2, 3], [0, 0, 2, 6], [0, 0, 0, 6]];
     const basis = (j, x, n) => {
+      if (fnd && !fnd[j]) {
+        const Lj = xs[j + 1] - xs[j], tau = (x - xs[j]) / Lj;
+        return [0, 1, 2, 3].map(m => m < n ? 0 : FALL[n][m] * tau ** (m - n) / Lj ** n);
+      }
       const out = [];
       for (let s = 0; s < 2; s++) {
         const tau = s === 0 ? x - xs[j] : x - xs[j + 1];
@@ -90,8 +95,9 @@
     };
     const N = kap.length, rows = [], rhs = [];
     const row = (j, x, n, sign = 1, r = new Array(4 * N).fill(0)) => { basis(j, x, n).forEach((v, i) => { r[4 * j + i] += sign * v; }); return r; };
-    rows.push(row(0, xs[0], 2)); rhs.push(kap[0]);
-    rows.push(row(0, xs[0], 3)); rhs.push(0);
+    if (left === 'clamp') { rows.push(row(0, xs[0], 0)); rhs.push(0); rows.push(row(0, xs[0], 1)); rhs.push(0); }
+    else if (left === 'pin') { rows.push(row(0, xs[0], 0)); rhs.push(0); rows.push(row(0, xs[0], 2)); rhs.push(kap[0]); }
+    else { rows.push(row(0, xs[0], 2)); rhs.push(kap[0]); rows.push(row(0, xs[0], 3)); rhs.push(0); }
     for (let j = 0; j < N - 1; j++) {
       for (const n of [0, 1, 2, 3]) { rows.push(row(j + 1, xs[j + 1], n, -1, row(j, xs[j + 1], n))); rhs.push(n === 2 ? kap[j] - kap[j + 1] : 0); }
     }
@@ -103,6 +109,39 @@
       const b = basis(j, x, 0);
       return C[4 * j] * b[0] + C[4 * j + 1] * b[1] + C[4 * j + 2] * b[2] + C[4 * j + 3] * b[3];
     };
+  }
+
+  function springbackBolt({ EIA, EIB, k, L, a, kappa, x1, x2, support }) {
+    const compliance = 1 / EIA + 1 / EIB;
+    if (!(compliance > 0)) return { error: '2枚とも剛体では、板が平らに押し付けられないので計算できません。' };
+    const beta = (k * compliance / 4) ** 0.25, h = L / 2, xj = h - a;
+    const pts = [...new Set([-h, x1, x2, h, ...(xj > -h + 1e-12 * L ? [xj] : [])].map(v => +v.toPrecision(15)))].sort((p, q) => p - q).filter((v, i, arr) => i === 0 || v - arr[i - 1] > 1e-12 * L);
+    const kap = [], fnd = [];
+    for (let j = 0; j < pts.length - 1; j++) { const m = (pts[j] + pts[j + 1]) / 2; kap.push(m > xj ? kappa : 0); fnd.push(m > x1 && m < x2); }
+    const u = piecewise(beta, pts, kap, fnd, support);
+    const M = 4000;
+    let iMax = 0, iMin = 0, vMax = -Infinity, vMin = Infinity;
+    const at = i => x1 + (x2 - x1) * i / M;
+    for (let i = 0; i <= M; i++) { const v = u(at(i)); if (v > vMax) { vMax = v; iMax = i; } if (v < vMin) { vMin = v; iMin = i; } }
+    const refine = (i, sgn) => {
+      let lo = at(Math.max(0, i - 1)), hi = at(Math.min(M, i + 1));
+      for (let r = 0; r < 80; r++) { const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3; if (sgn * u(m1) > sgn * u(m2)) hi = m2; else lo = m1; }
+      const xm = (lo + hi) / 2, cand = [at(i), xm].sort((p, q) => sgn * u(q) - sgn * u(p));
+      return cand[0];
+    };
+    const xMax = refine(iMax, 1), xMin = refine(iMin, -1);
+    const n = 4000, dz = (x2 - x1) / n;
+    let integ = 0, tlen = 0;
+    for (let i = 0; i <= n; i++) { const v = Math.max(0, u(x1 + i * dz)), w = i === 0 || i === n ? 1 : i % 2 ? 4 : 2; integ += w * v; if (i < n && u(x1 + (i + 0.5) * dz) > 0) tlen += dz; }
+    return { beta, u, uEnd: Math.max(0, u(xMax)), xMax, uMin: u(xMin), xMin, tensionLen: tlen, tensionInt: integ * dz / 3 };
+  }
+
+  function boltGap({ q, x1, x2, xb, C }) {
+    const lo = Math.min(x1, xb), hi = Math.min(x2, xb);
+    const near = hi > lo ? (xb * hi ** 3 / 6 - hi ** 4 / 24) - (xb * lo ** 3 / 6 - lo ** 4 / 24) : 0;
+    const a2 = Math.max(x1, xb), b2 = x2;
+    const far = b2 > a2 ? xb * xb * (3 * b2 * b2 / 2 - xb * b2) / 6 - xb * xb * (3 * a2 * a2 / 2 - xb * a2) / 6 : 0;
+    return q * (near + far) * C;
   }
 
   function springbackCurl({ EIA, EIB, k, L, a, kappa }) {
@@ -161,14 +200,25 @@
     const epsIn = inp.epsAllow === '' || inp.epsAllow === null || inp.epsAllow === undefined ? null : num(inp.epsAllow);
     if (epsIn !== null && !(epsIn > 0)) bad.push('epsAllow');
     const A = part(inp, 'A', bad), B = part(inp, 'B', bad);
-    if (b > 0 && A.B > 0 && B.B > 0 && b > Math.min(A.B, B.B)) bad.push('b');
+    const mount = inp.mount === undefined || inp.mount === null || inp.mount === '' ? 'strip' : inp.mount;
+    if (!['strip', 'bolt'].includes(mount)) bad.push('mount');
+    const bolt = mount === 'bolt';
+    const support = !bolt ? null : inp.support === undefined || inp.support === null || inp.support === '' ? 'clamp' : inp.support;
+    if (bolt && !['clamp', 'pin'].includes(support)) bad.push('support');
+    const ell = bolt ? (inp.ell === undefined || inp.ell === null || inp.ell === '' ? Math.min(A.B, B.B) : num(inp.ell)) : null;
+    const eOff = bolt ? (inp.e === undefined || inp.e === null || inp.e === '' ? 0 : num(inp.e)) : null;
+    if (bolt) {
+      if (!(ell > 0) || (A.B > 0 && B.B > 0 && ell > Math.min(A.B, B.B) * (1 + 1e-12))) bad.push('ell');
+      if (!(eOff >= 0) || (L > 0 && b > 0 && eOff + b > L * (1 + 1e-12))) bad.push('e');
+    } else if (b > 0 && A.B > 0 && B.B > 0 && b > Math.min(A.B, B.B)) bad.push('b');
     if (bad.length) return { error: '入力を確かめてください。', bad };
 
     const h = tape.h;
-    const ks = Et / h, k = ks * b;
+    const ks = Et / h, tw = bolt ? ell : b, k = ks * tw;
+    const x2 = bolt ? L / 2 - eOff : L / 2, x1 = bolt ? Math.max(-L / 2, x2 - b) : -L / 2;
     const EIA = A.rigid ? Infinity : flexural(A.E, A.nu, A.B, A.t);
     const EIB = B.rigid ? Infinity : flexural(B.E, B.nu, B.B, B.t);
-    const unit = shape === 'end' ? springbackCurl({ EIA, EIB, k, L, a: Math.min(a, L), kappa: 2 / (a * a) }) : springback({ EIA, EIB, k, L, kappa0: 8 / (L * L) });
+    const unit = bolt ? springbackBolt({ EIA, EIB, k, L, a: shape === 'end' ? Math.min(a, L) : L, kappa: shape === 'end' ? 2 / (a * a) : 8 / (L * L), x1, x2, support }) : shape === 'end' ? springbackCurl({ EIA, EIB, k, L, a: Math.min(a, L), kappa: 2 / (a * a) }) : springback({ EIA, EIB, k, L, kappa0: 8 / (L * L) });
     if (unit.error) return { error: unit.error, bad: ['A.mat', 'B.mat'] };
 
     const peelSub = inp.sub === 'paint' ? tape.peel.paint[cond] : inp.sub === 'pvc' ? tape.peel.pvc[cond] : Math.min(tape.peel.paint[cond], tape.peel.pvc[cond]);
@@ -182,13 +232,29 @@
     };
     const one = resp(1);
     const arm = shape === 'end' ? Math.min(a, L) : L / 2;
-    const closure = platen ? null : gapClosure({ p: p / 1000, b, L, arm, EIA, EIB, h, Et });
-    const closureTape = platen ? null : p / 1000 * h / Et;
-    const closurePlate = platen ? null : closure - closureTape;
+    const noGap = platen || support === 'pin';
+    const shapeAt = bolt && shape === 'bow' ? (x => 4 * ((x + L / 2) / L) ** 2) : shape === 'end' ? (x => x > L / 2 - a ? ((x - (L / 2 - a)) / a) ** 2 : 0) : (x => (2 * x / L) ** 2);
+    const closureTape = noGap ? null : p / 1000 * h / Et;
+    let closure = null, closurePlate = null, gapEdge = null;
+    if (bolt && !noGap) {
+      const C = 1 / EIA + 1 / EIB, q = p / 1000 * ell;
+      let best = Infinity;
+      for (const [x, name] of [[x1, 'inner'], [x2, 'outer']]) {
+        const g = shapeAt(x);
+        if (!(g > 0)) continue;
+        const pl = boltGap({ q, x1: x1 + L / 2, x2: x2 + L / 2, xb: x + L / 2, C });
+        const lim = (pl + closureTape) / g;
+        if (lim < best) { best = lim; closurePlate = pl; gapEdge = { edge: name, gap: g, x }; }
+      }
+      closure = best;
+    } else if (!noGap) {
+      closure = gapClosure({ p: p / 1000, b, L, arm, EIA, EIB, h, Et });
+      closurePlate = closure - closureTape;
+    }
     const limits = {
-      sigma: sigAllow / one.sigma,
-      eps: epsAllow === null ? null : epsAllow / one.eps,
-      G: Math.sqrt((Gc / sf) / one.G),
+      sigma: one.sigma > 0 ? sigAllow / one.sigma : Infinity,
+      eps: epsAllow === null ? null : one.eps > 0 ? epsAllow / one.eps : Infinity,
+      G: one.G > 0 ? Math.sqrt((Gc / sf) / one.G) : Infinity,
       gap: closure
     };
     const S = Math.min(...Object.values(limits).filter(v => v !== null));
@@ -203,31 +269,35 @@
       sigma: judge(r.sigma, sigAllow),
       eps: judge(r.eps, epsAllow),
       G: judge(r.G, Gc / sf),
-      gap: platen ? { value: dsum, allow: null, ratio: null, ok: null } : judge(dsum, closure)
+      gap: noGap ? { value: dsum, allow: null, ratio: null, ok: null } : judge(dsum, closure)
     };
     const ok = Object.values(checks).every(c => c.ok !== false);
     const sr = resp(ddiff);
-    const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf * (1 + 1e-12) && (platen || ddiff <= closure * (1 + 1e-12)) };
+    const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf * (1 + 1e-12) && (noGap || ddiff <= closure * (1 + 1e-12)) };
 
     const N = 121;
     const xs = Array.from({ length: N }, (_, i) => -L / 2 + L * i / (N - 1));
-    if (shape === 'end') { const a2 = Math.min(a, L); for (let i = 1; i < 80; i++) xs.push(L / 2 - a2 + a2 * i / 80); xs.sort((p, q) => p - q); }
+    if (shape === 'end') { const a2 = Math.min(a, L); for (let i = 1; i < 80; i++) xs.push(L / 2 - a2 + a2 * i / 80); }
+    if (bolt) for (let i = 0; i <= 60; i++) xs.push(x1 + (x2 - x1) * i / 60);
+    xs.sort((p, q) => p - q);
     const dist = xs.filter((x, i) => i === 0 || x - xs[i - 1] > 1e-9 * L).map(x => {
       const u = unit.u(x) * dsum;
-      return { x, u, sigma: ks * u };
+      return { x, u, sigma: ks * u, tape: !bolt || (x >= x1 - 1e-9 * L && x <= x2 + 1e-9 * L) };
     });
 
     return {
       tape, h, ks, k, EIA, EIB, beta: unit.beta, betaL: unit.beta * L,
+      mount, support, ell, e: eOff, x1, x2, noGap, gapEdge, uAt: x => unit.u(x) * dsum, xMax: bolt ? unit.xMax : L / 2,
+      M: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum / (1 / EIA + 1 / EIB),
       peel: peelSub, Gc, sigAllow, epsAllow, sf,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
       kappa: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum, arm, closurePlate, closureTape, Et,
-      shape, a, shapeAt: shape === 'end' ? (x => x > L / 2 - a ? ((x - (L / 2 - a)) / a) ** 2 : 0) : (x => (2 * x / L) ** 2),
-      endSlope: shape === 'end' ? 2 * Math.max(A.d, B.d) / a : 4 * Math.max(A.d, B.d) / L,
-      uMin: shape === 'end' ? null : unit.uMin * dsum, xMin: shape === 'end' ? null : unit.xMin,
+      shape, a, shapeAt,
+      endSlope: shape === 'end' ? 2 * Math.max(A.d, B.d) / a : (bolt ? 8 : 4) * Math.max(A.d, B.d) / L,
+      uMin: shape === 'end' && !bolt ? null : unit.uMin * dsum, xMin: shape === 'end' && !bolt ? null : unit.xMin,
       tensionLen: unit.tensionLen, tensionInt: unit.tensionInt * dsum,
-      force: ks * b * unit.tensionInt * dsum, lineLoad: r.sigma * b, forceAtS: ks * b * unit.tensionInt * S,
-      center: shape === 'end' ? null : { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
+      force: ks * tw * unit.tensionInt * dsum, lineLoad: r.sigma * tw, forceAtS: ks * tw * unit.tensionInt * S,
+      center: bolt ? { sigma: -ks * Math.min(0, unit.uMin) * dsum, eps: -Math.min(0, unit.uMin) * dsum / h, ratio: -ks * Math.min(0, unit.uMin) * dsum / sigAllow } : shape === 'end' ? null : { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
       closure, limits, S, range, out, checks, ok, same, dist,
       platen, A, B, L, b, p
     };
@@ -239,19 +309,29 @@
     const ei = (P, n) => P.rigid
       ? { key: `EI${n}`, label: t('部品{0}の曲げ剛性', n), formula: t('EI_{0} = ∞（剛体）', n), sub: t('剛体として扱う'), value: Infinity, unit: 'N·mm²' }
       : { key: `EI${n}`, label: t('部品{0}の曲げ剛性', n), formula: `EI_${n} = E·B·t³ / (12(1 − ν²))`, sub: `${f(P.E)} × ${f(P.B)} × ${f(P.t)}³ / (12 × (1 − ${f(P.nu)}²))`, value: r[`EI${n}`], unit: 'N·mm²' };
-    const end = r.shape === 'end';
+    const end = r.shape === 'end', bolt = r.mount === 'bolt';
     const inv = `1/${f(r.EIA)} + 1/${f(r.EIB)}`.replace(/1\/∞/g, '0');
     const ks = r.ks, uE = r.uEnd;
     const lim = r.limits;
     const rows = [
       ei(r.A, 'A'), ei(r.B, 'B'),
-      { key: 'k', label: t('テープのばね定数（長さ1mmあたり）'), formula: 'k = (E_t / h)·b', sub: `(${f(r.Et)} / ${f(r.h)}) × ${f(r.b)}`, value: r.k, unit: 'N/mm²' },
+      bolt
+        ? { key: 'k', label: t('テープのばね定数（長さ1mmあたり）'), formula: 'k = (E_t / h)·ℓ', sub: `(${f(r.Et)} / ${f(r.h)}) × ${f(r.ell)}`, value: r.k, unit: 'N/mm²' }
+        : { key: 'k', label: t('テープのばね定数（長さ1mmあたり）'), formula: 'k = (E_t / h)·b', sub: `(${f(r.Et)} / ${f(r.h)}) × ${f(r.b)}`, value: r.k, unit: 'N/mm²' },
       { key: 'beta', label: t('板とテープの硬さの比'), formula: 'β = [k(1/EI_A + 1/EI_B) / 4]^(1/4)', sub: `[${f(r.k)} × (${inv}) / 4]^(1/4)`, value: r.beta, unit: '1/mm' },
-      { key: 'betaL', label: t('長さの目安（4より大きいと端だけで支える）'), formula: 'βL', sub: `${f(r.beta)} × ${f(r.L)}`, value: r.betaL, unit: '' },
+      bolt
+        ? { key: 'betaB', label: t('テープ幅の目安（1より小さいとテープの帯が一緒に傾く）'), formula: 'βb', sub: `${f(r.beta)} × ${f(r.b)}`, value: r.beta * r.b, unit: '' }
+        : { key: 'betaL', label: t('長さの目安（4より大きいと端だけで支える）'), formula: 'βL', sub: `${f(r.beta)} × ${f(r.L)}`, value: r.betaL, unit: '' },
       end
         ? { key: 'kappa', label: t('戻ろうとする曲率'), formula: 'κ = 2(δ_A + δ_B) / a²', sub: `2 × ${f(r.dsum)} / ${f(r.a)}²`, value: r.kappa, unit: '1/mm' }
         : { key: 'kappa', label: t('戻ろうとする曲率'), formula: 'κ = 8(δ_A + δ_B) / L²', sub: `8 × ${f(r.dsum)} / ${f(r.L)}²`, value: r.kappa, unit: '1/mm' },
-      { key: 'uEnd', label: t('端の伸び'), formula: t('u⁗ + 4β⁴u = 0 を解いた端の値 u_端'), sub: t('長い板なら κ / (2β²) = {0} µm', f(r.kappa / (2 * r.beta ** 2) * 1000)), value: uE * 1000, unit: 'µm' },
+      ...(bolt ? [
+        { key: 'M', label: t('板を平らにしておくモーメント'), formula: 'M = κ / (1/EI_A + 1/EI_B)', sub: `${f(r.kappa)} / (${inv})`, value: r.M, unit: 'N·mm' },
+        { key: 'sigRigid', label: t('テープが板を平らに留めていて、帯の中で板が曲がらないとき（βb が小さいとき）の縁の応力の目安'), formula: 'σ ≈ 6M / (ℓ·b²)', sub: t('6 × {0} / ({1} × {2}²) × 1000（MPa → kPa）', f(r.M), f(r.ell), f(r.b)), value: 6 * r.M / (r.ell * r.b * r.b) * 1000, unit: 'kPa' }
+      ] : []),
+      bolt
+        ? { key: 'uEnd', label: t('テープの範囲でいちばん大きい伸び'), formula: t('u⁗ + 4β⁴u = 0（テープの範囲）と u⁗ = 0（ほか）を、ボルトで u = 0・{0} として解いた最大 u_端', r.support === 'pin' ? "u″ = κ" : "u′ = 0"), sub: t('板の端から {0} mm の所', f(r.L / 2 - r.xMax)), value: uE * 1000, unit: 'µm' }
+        : { key: 'uEnd', label: t('端の伸び'), formula: t('u⁗ + 4β⁴u = 0 を解いた端の値 u_端'), sub: t('長い板なら κ / (2β²) = {0} µm', f(r.kappa / (2 * r.beta ** 2) * 1000)), value: uE * 1000, unit: 'µm' },
       { key: 'sigma', label: t('端の応力'), formula: t('σ = (E_t / h)·u_端'), sub: t('({0} MPa / {1} mm) × {2} mm × 1000（MPa → kPa）', f(r.Et), f(r.h), f(uE)), value: ks * uE * 1000, unit: 'kPa' },
       { key: 'sigAllow', label: t('許容応力（入力の値）'), formula: t('σ ≤ 許容応力'), sub: `${f(r.sigAllow * 1000)} kPa`, value: r.sigAllow * 1000, unit: 'kPa' },
       { key: 'eps', label: t('端のひずみ'), formula: t('ε = u_端 / h'), sub: t('{0} mm / {1} mm × 100（→ %）', f(uE), f(r.h)), value: uE / r.h * 100, unit: '%' },
@@ -259,7 +339,8 @@
       { key: 'G', label: t('剥離エネルギー'), formula: t('G = ½·(E_t / h)·u_端²'), sub: t('0.5 × ({0} / {1}) × {2}² × 1000（N/mm → J/m²）', f(r.Et), f(r.h), f(uE)), value: r.G * 1000, unit: 'J/m²' },
       { key: 'Gallow', label: t('許容の剥離エネルギー'), formula: t('G_c / 安全率 = 2P / 安全率'), sub: t('2 × {0} N/cm ÷ 10（→ N/mm）÷ {1} × 1000（→ J/m²）', f(r.peel), f(r.sf)), value: r.Gc / r.sf * 1000, unit: 'J/m²' }
     ];
-    if (!r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
+    if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
+    if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
     const names = { sigma: '応力', eps: 'ひずみ', G: '剥離エネルギー', gap: '隙間' };
     const parts = Object.keys(lim).filter(k => lim[k] !== null).map(k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`));
     rows.push({ out: r.out.S, key: 'S', label: t('反りの合計の上限'), formula: t('S = 各判定の上限のうち最小'), sub: t('{0}。式の範囲 R = {1} = {2}', parts.join(t('、')), r.shape === 'end' ? 'a/50' : 'L/100', f(r.range)), value: r.S, unit: 'mm' });

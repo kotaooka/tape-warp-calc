@@ -257,11 +257,17 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       </div>
       <div class="box">
         <h2>貼り方</h2>
+        <div class="seg full" id="mount" role="group" aria-label="テープの貼り方"><button type="button" data-v="strip" aria-pressed="true">全長に沿って貼る</button><button type="button" data-v="bolt" aria-pressed="false">片端ボルト＋反対の端に横向き</button></div>
         <div class="fields">
-          <div class="field"><label for="L">貼る長さ <b>L</b> [mm]</label><input type="text" id="L" inputmode="decimal"></div>
+          <div class="field"><label for="L" id="Llabel">貼る長さ <b>L</b> [mm]</label><input type="text" id="L" inputmode="decimal"></div>
           <div class="field"><label for="b">テープ幅 <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
         </div>
-        <p class="hint">反りの方向に沿って、幅bのテープを長さLの全体に貼るとみなします。板の幅いっぱいに貼るときは、bに板幅を入れてください。</p>
+        <div class="fields" id="boltBox" hidden>
+          <div class="field"><label for="ell">横に貼る長さ <b>ℓ</b> [mm]</label><input type="text" id="ell" inputmode="decimal" placeholder="板幅"></div>
+          <div class="field"><label for="e">端からの距離 <b>e</b> [mm]</label><input type="text" id="e" inputmode="decimal" placeholder="0"></div>
+        </div>
+        <div class="seg full" id="support" role="group" aria-label="ボルトの所" hidden><button type="button" data-v="clamp" aria-pressed="true">ボルトの所：固定（座面で平らに留まる）</button><button type="button" data-v="pin" aria-pressed="false">ボルトの所：ピン（回れる）</button></div>
+        <p class="hint" id="mountHint">反りの方向に沿って、幅bのテープを長さLの全体に貼るとみなします。板の幅いっぱいに貼るときは、bに板幅を入れてください。</p>
         <div class="seg full" id="shape" role="group" aria-label="反りの形"><button type="button" data-v="bow" aria-pressed="true">弓なり（中央が浮く）</button><button type="button" data-v="end" aria-pressed="false">片端だけ反る</button></div>
         <div class="fields" id="aBox" hidden><div class="field"><label for="a">反っている長さ <b>a</b> [mm]</label><input type="text" id="a" inputmode="decimal"></div></div>
         <p class="hint" id="aHint" hidden>2枚とも同じ端の長さaの範囲が反り、残りは平らとみなします。反りδは、その端が平らな部分から浮く量です。a = L にすると、片端を押さえて反対の端の浮きを測った板になります。</p>
@@ -369,7 +375,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
       <h3>5. 判定</h3>
       <table class="ex-t">
-        <tr><th>端の応力</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>端</sub></span> ≤ 許容応力（入力の値。既定は 3M の静荷重の目安 1.7 kPa。いま使っている値は 7. の表）</td></tr>
+        <tr><th>端の応力</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>端</sub></span> ≤ 許容応力（入力の値。既定は 3M の静荷重の目安 1.7 kPa。いま使っている値は 8. の表）</td></tr>
         <tr><th>端のひずみ</th><td><span class="eqi">ε = u<sub>端</sub> / h</span> ≤ 許容ひずみ（入れたときだけ）</td></tr>
         <tr><th>剥離エネルギー</th><td><span class="eqi">G = ½ (E<sub>t</sub> / h)·u<sub>端</sub>²</span> ≤ <span class="eqi">2P / 安全率</span>（P は 180°剥離強さ。180°剥離では剥がした長さの2倍だけ引くので、剥がれに要るエネルギーは G<sub>c</sub> = 2P）</td></tr>
         <tr><th>隙間</th><td><span class="eqi">δ<sub>A</sub> + δ<sub>B</sub> ≤ p·b·(L/2)⁴ / 8 × (1/EI<sub>A</sub> + 1/EI<sub>B</sub>) + p·h / E<sub>t</sub></span>。前の項は、中央が当たって両端が開く形を片持ち梁とみなした板のたわみ、後ろの項はテープが押されて縮む量です（片端だけ反る形は L/2 を a にします）</td></tr>
@@ -380,11 +386,23 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       <p>式は反りが浅いことを前提にしています。反りの合計の範囲の目安を R = L/100（片端の形は a/50）とし、上限や圧着で閉じられる隙間が R を超えたときは、数字の代わりに「R mm 超（式の範囲外）」と出します。これは「浅い反りの範囲では、その判定では制限がない」という意味で、R を超えた反りが貼れるという意味ではありません。</p>
       <div class="eq">S = min( 応力の上限, ひずみの上限, 剥離エネルギーの上限, 隙間の上限 )</div>
 
-      <h3>7. 今の入力での計算</h3>
+      <h3>7. 片端ボルト＋反対の端に横向き</h3>
+      <p>左端の穴に通したボルトで2枚をまとめて留め、反対の端の近くに、幅 b のテープを板の幅の向きに長さ ℓ だけ貼る形です。反りの方向に見ると、テープは幅 b の短い帯になります。ボルトから端までの長さを L、反りδは長さLに対する量とし、ボルトの所で接線が平らになる片持ちの形（端の隙間は 4δ）とみなします。</p>
+      <div class="figs"><div class="fig w2"><svg viewBox="0 0 350 150" role="img" aria-label="上から見た図：左端にボルト、右端から距離eの所に幅b・長さℓのテープを横向きに貼る"><defs><marker id="ah9" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><rect class="pa" x="20" y="30" width="280" height="70" rx="2"/><circle class="dot" cx="34" cy="65" r="6"/><rect class="tp" x="258" y="38" width="22" height="54"/><path class="dim" d="M34 116H300" marker-start="url(#ah9)" marker-end="url(#ah9)"/><text class="t" x="167" y="132" text-anchor="middle">L（ボルトから端まで）</text><path class="dim" d="M258 22H280" marker-start="url(#ah9)" marker-end="url(#ah9)"/><text class="t" x="269" y="16" text-anchor="middle">b</text><path class="dim" d="M280 22H300"/><text class="t" x="304" y="26">e</text><path class="dim" d="M312 38V92" marker-start="url(#ah9)" marker-end="url(#ah9)"/><text class="t" x="318" y="69">ℓ</text><text class="tm" x="44" y="52">ボルト</text><text class="tm" x="20" y="146">上から見た図（テープは板の幅の向き）</text></svg></div><div class="fig sm"><svg viewBox="0 0 200 150" role="img" aria-label="横から：テープの帯がモーメントMを受け、片方の縁が引っ張られる"><path class="plate" d="M20 50H180"/><path class="plateb" d="M20 92H180"/><rect class="dot" x="28" y="40" width="6" height="64"/><path class="sx" d="M150 56V86"/><path class="sx" d="M160 58V84"/><path class="sp" d="M170 60V82"/><text class="tn" x="128" y="120">縁が引っ張られる</text><text class="t" x="96" y="72" text-anchor="middle">M</text><text class="tm" x="20" y="146">横から（帯がMを受ける）</text></svg></div></div>
+      <p>同じ相対の開き u(x) の式を、テープのある帯の中だけ <span class="eqi">u⁗ + 4β⁴u = 0</span>（<span class="eqi">k = (E<sub>t</sub>/h)·ℓ</span>）、ボルトから帯まで・帯の外は <span class="eqi">u⁗ = 0</span> として解きます。ボルトの所は次のどちらかです。</p>
+      <table class="ex-t">
+        <tr><th>固定</th><td>座面で板が平らに留まる：<span class="eqi">u = 0, u′ = 0</span></td></tr>
+        <tr><th>ピン</th><td>板がボルトの回りに回れる：<span class="eqi">u = 0, u″ = κ</span>。隙間は回って閉じるので判定しません</td></tr>
+      </table>
+      <p>板を平らにしておくモーメント <span class="eqi">M = κ / (1/EI<sub>A</sub> + 1/EI<sub>B</sub>)</span> は L によらず一定で、これをテープの帯が受けます。帯の中で板が曲がらず（βb が小さい）、テープが板を平らに留めているときは、縁の応力は梁の曲げと同じ形になります。</p>
+      <div class="eq">σ<sub>縁</sub> ≈ 6M / (ℓ·b²)</div>
+      <p>このため、テープ幅 b を広げると縁の応力はおよそ b の2乗に反比例して下がり、L を長くしても下がりません。判定には、上の式を解いた帯の中の最大の伸び u<sub>端</sub> を使い、応力・ひずみ・剥離エネルギーの式は 5. と同じです。逆の向きに反った場合は、反対の縁（押されていた縁）が引っ張られる値を参考に出します。隙間（固定のとき）は、テープの所だけに p·ℓ を掛けた片持ち梁のたわみとテープの縮みで、帯の両方の縁の元の隙間が閉じるかを見ます。</p>
+
+      <h3>8. 今の入力での計算</h3>
       <p class="hint">「計算」タブの入力をそのまま使っています。</p>
       <div id="live"></div>
 
-      <h3>8. 仮定と出典</h3>
+      <h3>9. 仮定と出典</h3>
       <ul>
         <li>向き：2枚が中央で当たり両端が開く向きで判定します。中央に隙間ができる向きでは、端のテープは押され、端から約 π/(2β) 内側に引張が出ます（長い板では端の値の約21%）。片端だけ反る形は、2枚の反った端が開く向きで判定します</li>
         <li>計算は貼った直後の弾性の値です。フォームは時間とともに応力が緩む（3MのTDS）ので、長い時間では戻り力は小さくなります。温度変化による伸び縮みの差、2方向の反りやねじれ、外から掛かる荷重は入れていません</li>

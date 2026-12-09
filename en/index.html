@@ -258,11 +258,17 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       </div>
       <div class="box">
         <h2>Application</h2>
+        <div class="seg full" id="mount" role="group" aria-label="Tape layout"><button type="button" data-v="strip" aria-pressed="true">Along the full length</button><button type="button" data-v="bolt" aria-pressed="false">Bolt at one end + tape across the other end</button></div>
         <div class="fields">
-          <div class="field"><label for="L">Bond length <b>L</b> [mm]</label><input type="text" id="L" inputmode="decimal"></div>
+          <div class="field"><label for="L" id="Llabel">Bond length <b>L</b> [mm]</label><input type="text" id="L" inputmode="decimal"></div>
           <div class="field"><label for="b">Tape width <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
         </div>
-        <p class="hint">The tape of width b is assumed to run along the warp over the whole length L. If the tape covers the full plate width, enter the plate width as b.</p>
+        <div class="fields" id="boltBox" hidden>
+          <div class="field"><label for="ell">Tape length across <b>ℓ</b> [mm]</label><input type="text" id="ell" inputmode="decimal" placeholder="plate width"></div>
+          <div class="field"><label for="e">Distance from the end <b>e</b> [mm]</label><input type="text" id="e" inputmode="decimal" placeholder="0"></div>
+        </div>
+        <div class="seg full" id="support" role="group" aria-label="At the bolt" hidden><button type="button" data-v="clamp" aria-pressed="true">At the bolt: clamped (held flat by the seat)</button><button type="button" data-v="pin" aria-pressed="false">At the bolt: pinned (free to rotate)</button></div>
+        <p class="hint" id="mountHint">The tape of width b is assumed to run along the warp over the whole length L. If the tape covers the full plate width, enter the plate width as b.</p>
         <div class="seg full" id="shape" role="group" aria-label="Warp shape"><button type="button" data-v="bow" aria-pressed="true">Bow (center lifts)</button><button type="button" data-v="end" aria-pressed="false">Curl at one end</button></div>
         <div class="fields" id="aBox" hidden><div class="field"><label for="a">Curled length <b>a</b> [mm]</label><input type="text" id="a" inputmode="decimal"></div></div>
         <p class="hint" id="aHint" hidden>Both plates are assumed to curl over the length a at the same end and be flat elsewhere. The warp δ is how far that end lifts from the flat part. With a = L, it is a plate measured by holding one end down and measuring the lift of the other end.</p>
@@ -370,7 +376,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
       <h3>5. Checks</h3>
       <table class="ex-t">
-        <tr><th>Edge stress</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>end</sub></span> ≤ allowable stress (input value; the default is 3M's static load guideline of 1.7 kPa; the value in use is in the table in section 7)</td></tr>
+        <tr><th>Edge stress</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>end</sub></span> ≤ allowable stress (input value; the default is 3M's static load guideline of 1.7 kPa; the value in use is in the table in section 8)</td></tr>
         <tr><th>Edge strain</th><td><span class="eqi">ε = u<sub>end</sub> / h</span> ≤ allowable strain (only when entered)</td></tr>
         <tr><th>Peel energy</th><td><span class="eqi">G = ½ (E<sub>t</sub> / h)·u<sub>end</sub>²</span> ≤ <span class="eqi">2P / safety factor</span> (P is the 180° peel adhesion. A 180° peel pulls twice the peeled length, so the energy needed to peel is G<sub>c</sub> = 2P)</td></tr>
         <tr><th>Gap</th><td><span class="eqi">δ<sub>A</sub> + δ<sub>B</sub> ≤ p·b·(L/2)⁴ / 8 × (1/EI<sub>A</sub> + 1/EI<sub>B</sub>) + p·h / E<sub>t</sub></span>. The first term is the plate deflection, treating the shape that touches at the center and opens at both ends as cantilevers; the second term is the compression of the tape (for the one-end curl, L/2 becomes a)</td></tr>
@@ -381,11 +387,23 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       <p>The equations assume shallow warp. The model range for the total warp is taken as R = L/100 (a/50 for the one-end curl). When a limit or the gap closable by pressing exceeds R, the tool shows "R mm or more (outside model range)" instead of a number. This means that check sets no limit within shallow warp; it does not mean that warp beyond R can be bonded.</p>
       <div class="eq">S = min( stress limit, strain limit, peel energy limit, gap limit )</div>
 
-      <h3>7. Calculation with the current inputs</h3>
+      <h3>7. Bolt at one end + tape across the other end</h3>
+      <p>The two plates are fastened together by a bolt through a hole at the left end, and near the other end a tape of width b is applied across the plate over a length ℓ. Seen along the warp, the tape is a short strip of width b. L is the length from the bolt to the end, the warp δ is measured over the length L, and the plate is treated as a cantilever whose tangent is flat at the bolt (the gap at the end is 4δ).</p>
+      <div class="figs"><div class="fig w2"><svg viewBox="0 0 350 150" role="img" aria-label="Top view: a bolt at the left end, and tape of width b and length ℓ across the plate at distance e from the right end"><defs><marker id="ah9" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L7 4L0 7z" class="ahd"/></marker></defs><rect class="pa" x="20" y="30" width="280" height="70" rx="2"/><circle class="dot" cx="34" cy="65" r="6"/><rect class="tp" x="258" y="38" width="22" height="54"/><path class="dim" d="M34 116H300" marker-start="url(#ah9)" marker-end="url(#ah9)"/><text class="t" x="167" y="132" text-anchor="middle">L (bolt to end)</text><path class="dim" d="M258 22H280" marker-start="url(#ah9)" marker-end="url(#ah9)"/><text class="t" x="269" y="16" text-anchor="middle">b</text><path class="dim" d="M280 22H300"/><text class="t" x="304" y="26">e</text><path class="dim" d="M312 38V92" marker-start="url(#ah9)" marker-end="url(#ah9)"/><text class="t" x="318" y="69">ℓ</text><text class="tm" x="44" y="52">Bolt</text><text class="tm" x="20" y="146">Top view (tape across the plate width)</text></svg></div><div class="fig sm"><svg viewBox="0 0 200 150" role="img" aria-label="Side view: the tape strip carries the moment M and one edge is pulled"><path class="plate" d="M20 50H180"/><path class="plateb" d="M20 92H180"/><rect class="dot" x="28" y="40" width="6" height="64"/><path class="sx" d="M150 56V86"/><path class="sx" d="M160 58V84"/><path class="sp" d="M170 60V82"/><text class="tn" x="128" y="120">edge is pulled</text><text class="t" x="96" y="72" text-anchor="middle">M</text><text class="tm" x="20" y="146">Side view (strip carries M)</text></svg></div></div>
+      <p>The same equation for the relative opening u(x) is solved with <span class="eqi">u⁗ + 4β⁴u = 0</span>(<span class="eqi">k = (E<sub>t</sub>/h)·ℓ</span>) only inside the tape strip, and <span class="eqi">u⁗ = 0</span> between the bolt and the strip and outside it. At the bolt, one of the following applies.</p>
+      <table class="ex-t">
+        <tr><th>Clamped</th><td>The plates are held flat by the bolt seat:<span class="eqi">u = 0, u′ = 0</span></td></tr>
+        <tr><th>Pinned</th><td>The plates can rotate about the bolt:<span class="eqi">u = 0, u″ = κ</span>. The gap closes by rotation, so it is not checked</td></tr>
+      </table>
+      <p>The moment that keeps the plates flat, <span class="eqi">M = κ / (1/EI<sub>A</sub> + 1/EI<sub>B</sub>)</span> , does not depend on L, and the tape strip carries it. When the plates do not bend within the strip (βb is small) and the tape holds the plates flat, the edge stress takes the same form as beam bending.</p>
+      <div class="eq">σ<sub>edge</sub> ≈ 6M / (ℓ·b²)</div>
+      <p>So widening the tape width b lowers the edge stress roughly as 1/b², while a longer L does not lower it. The checks use the largest elongation in the strip from the solution above, u<sub>end</sub> , and the stress, strain, and peel energy formulas are the same as in section 5. For warp in the opposite direction, the tension at the other edge (the one that was compressed) is shown for reference. The gap (clamped only) is checked by whether the deflection of a cantilever loaded by p·ℓ only over the tape, plus the tape compression, closes the original gap at both edges of the strip.</p>
+
+      <h3>8. Calculation with the current inputs</h3>
       <p class="hint">Uses the inputs on the Calculation tab as they are.</p>
       <div id="live"></div>
 
-      <h3>8. Assumptions and sources</h3>
+      <h3>9. Assumptions and sources</h3>
       <ul>
         <li>Direction: the check uses the direction where the plates touch at the center and open at both ends. In the direction with a gap at the center, the tape at the edges is compressed and tension appears about π/(2β) in from the edge (about 21 % of the edge value for long plates). For the one-end curl, the check uses the direction where the curled ends open apart</li>
         <li>Results are elastic values right after bonding. The foam relaxes over time (3M TDS), so the springback force becomes smaller in the long run. Differential thermal expansion, warp in two directions, twist, and external loads are not included</li>

@@ -21,8 +21,8 @@ function serve() {
 }
 
 const BASE = {
-  tape: 'GT7108', cond: 'high', sub: 'min', press: 'roller', shape: 'bow', allow: 'static',
-  Et: '0.4', L: '150', b: '12', p: '100', a: '40', sigmaAllow: '1.7', epsAllow: '', sf: '2',
+  tape: 'GT7108', cond: 'high', sub: 'min', press: 'roller', shape: 'bow', mount: 'strip', support: 'clamp', allow: 'static',
+  ell: '', e: '', Et: '0.4', L: '150', b: '12', p: '100', a: '40', sigmaAllow: '1.7', epsAllow: '', sf: '2',
   A_mat: 'PC', A_E: '2400', A_nu: '0.37', A_t: '2', A_B: '30', A_d: '0.3',
   B_mat: 'ABS', B_E: '2300', B_nu: '0.35', B_t: '3', B_B: '30', B_d: '0.2'
 };
@@ -40,7 +40,14 @@ const CASES = [
   { A_mat: 'rigid', B_mat: 'rigid' },
   { b: '40' },
   { shape: 'end', a: '200' },
-  { L: '１５０', A_d: '０.３' }
+  { L: '１５０', A_d: '０.３' },
+  { mount: 'bolt' },
+  { mount: 'bolt', support: 'pin', ell: '25', e: '20', L: '120', b: '19' },
+  { mount: 'bolt', shape: 'end', a: '60', e: '10', b: '19', B_mat: 'rigid' },
+  { mount: 'bolt', p: '1', A_d: '0.05', B_d: '0' },
+  { mount: 'bolt', press: 'platen', Et: '0.002' },
+  { mount: 'bolt', ell: '31', e: '-1' },
+  { mount: 'bolt', e: '140' }
 ];
 
 async function state(page) {
@@ -128,7 +135,7 @@ async function leftovers(page) {
     }
     await en.click('#example');
   }
-  const clicks = ['#shape button[data-v="end"]', '#press button[data-v="platen"]', '#viewMode button[data-v="3d"]', '#play', '#play', '#copy', '#shape button[data-v="bow"]', '#press button[data-v="roller"]', '#viewMode button[data-v="side"]', '#example', '#clear', '#copy', '#tab-explain', '#tab-calc', '#themeBtn', '#themeBtn', '#themeBtn'];
+  const clicks = ['#shape button[data-v="end"]', '#press button[data-v="platen"]', '#mount button[data-v="bolt"]', '#support button[data-v="pin"]', '#viewMode button[data-v="3d"]', '#support button[data-v="clamp"]', '#mount button[data-v="strip"]', '#viewMode button[data-v="3d"]', '#play', '#play', '#copy', '#shape button[data-v="bow"]', '#press button[data-v="roller"]', '#viewMode button[data-v="side"]', '#example', '#clear', '#copy', '#tab-explain', '#tab-calc', '#themeBtn', '#themeBtn', '#themeBtn'];
   for (const b of clicks) {
     await en.click(b);
     const left = await leftovers(en);

@@ -48,6 +48,8 @@ def open_page(b, path='index.html', **ctx):
     route_fonts(pg)
     pg.goto(URL.replace('index.html', path)); pg.wait_for_load_state('networkidle')
     ok = pg.evaluate("""async (s) => { await document.fonts.ready;
+        await document.fonts.load("15px 'BIZ UDPGothic'", s);
+        await document.fonts.load("15px 'IBM Plex Mono'", "0.0720");
         return [document.fonts.check("15px 'BIZ UDPGothic'", s), document.fonts.check("15px 'IBM Plex Mono'", "0.0720")]; }""", 'Warp' if path.startswith('en/') else '反り')
     assert all(ok), f'フォント未読込: {ok}'
     pg.evaluate("localStorage.removeItem('tape-warp-calc-inputs')"); pg.reload(); pg.wait_for_load_state('networkidle')

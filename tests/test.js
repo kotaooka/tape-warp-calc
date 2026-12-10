@@ -493,6 +493,43 @@ for (const c of EXP.bolt) {
   truthy('全長に沿う形は全部の点がテープ', W.analyze(W.EXAMPLE).dist.every(d => d.tape));
 }
 
+// ボルトの形でテープの中央を 1 点で押す（tests/make_expected.py の point：scipy の solve_bvp で片持ち梁の途中の集中荷重を解いた値と、
+// その値で出した要る力。tests/cantilever.js は cantilever-calc（片持ち梁のたわみ計算）の js/cantilever.js の写し）
+{
+  const CANT = require('./cantilever.js');
+  const pushInput = (c, push, unit = 'N') => ({ ...boltInput({ ...c, support: 'clamp' }), A: { mat: 'PC', t: 2, B: 30, d: 0.3 }, B: c.EIB === null ? { mat: 'rigid', t: 3, B: 30, d: 0.2 } : { mat: 'ABS', t: 3, B: 30, d: 0.2 }, press: 'point', push, pushUnit: unit });
+  for (const c of EXP.point) {
+    [c.x1, c.x2, c.xc].forEach((x, i) => rel(`${c.name}：1 点の力のたわみ w(${x}) = scipy`, W.pointDefl(x, c.xc), c.w[i], 1e-6));
+    const r = W.analyze(pushInput(c, 1));
+    truthy(`${c.name}：1 点で押す形は解析できる`, !r.error);
+    if (r.error) continue;
+    rel(`${c.name}：反りの合計 0.5 mm を閉じるのに要る力 = scipy`, r.Preq, c.Preq, 1e-6);
+    const at = W.analyze(pushInput(c, r.Preq));
+    rel(`${c.name}：要る力で押すと隙間の比がちょうど 1`, at.checks.gap.ratio, 1, 1e-9);
+    check(`${c.name}：要る力で押すと隙間は ○`, at.checks.gap.ok, true);
+    check(`${c.name}：要る力より 1% 弱いと隙間は ✕`, W.analyze(pushInput(c, r.Preq * 0.99)).checks.gap.ok, false);
+    const S0 = Math.min(...['sigma', 'eps', 'G'].map(k => r.limits[k]).filter(v => v !== null));
+    rel(`${c.name}：上限を閉じるのに要る力で押すと、隙間の上限は応力・剥離の上限と同じ`, W.analyze(pushInput(c, r.PreqS)).limits.gap, S0, 1e-9);
+  }
+  const c = EXP.point.find(x => x.name === 'ボルト 固定 相手が剛体');
+  const EIA = W.flexural(2400, 0.37, 30, 2);
+  const f = CANT.forward({ E: 2400 / (1 - 0.37 ** 2), b: 30, h: 2, L: c.xc, d: 0.1, th: 0, pe: 0, tl: 0 });
+  rel('相手が剛体：押す位置のたわみ 0.1 mm の力が cantilever-calc の P = 3EI·δ/L³ と一致', 0.1 * EIA / W.pointDefl(c.xc, c.xc), f.P, 1e-9);
+  rel('単位 gf：1000 gf は 9.80665 N と同じ', W.analyze(pushInput(c, 1000, 'gf')).limits.gap, W.analyze(pushInput(c, 9.80665)).limits.gap, 1e-12);
+  check('単位 gf：要る力は N で出す', W.analyze(pushInput(c, 1000, 'gf')).Preq, W.analyze(pushInput(c, 1)).Preq, 1e-12);
+  const pin = W.analyze({ ...pushInput(c, 1), support: 'pin' });
+  check('1 点で押す：ピンは隙間を判定しない', pin.limits.gap, null);
+  check('1 点で押す：ピンは要る力を出さない', pin.Preq, null);
+  const roll = W.analyze(boltInput(EXP.bolt[0]));
+  check('ローラーでは要る力を出さない', roll.Preq, null);
+  truthy('全長に沿って貼る形では 1 点で押せない', (W.analyze({ ...W.EXAMPLE, press: 'point', push: 1, pushUnit: 'N' }).bad || []).includes('press'));
+  for (const v of ['', 0, -1, 'x']) truthy(`1 点で押す：押す力 ${JSON.stringify(v)} はエラー`, (W.analyze(pushInput(c, v)).bad || []).includes('push'));
+  truthy('1 点で押す：単位が N・gf 以外はエラー', (W.analyze(pushInput(c, 1, 'kg')).bad || []).includes('pushUnit'));
+  check('1 点で押すときは圧着圧力が空でもよい', !W.analyze({ ...pushInput(c, 1), p: '' }).error, true);
+  const ex = W.explainRows(W.analyze(pushInput(c, 1)));
+  truthy('解説：1 点で押すときの隙間の行と要る力の行がある', ex.some(x => x.key === 'closure') && ex.some(x => x.key === 'Preq'));
+}
+
 if (fails.length) {
   console.log(fails.join('\n'));
   console.log(`\n${fails.length} / ${n} 件が不一致`);

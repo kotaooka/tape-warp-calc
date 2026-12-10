@@ -189,6 +189,47 @@ def bolt_beams(EIA, EIB, k, L, x1, x2, xj, kA, kB, support):
     return u
 
 
+def point_cantilever(L, xc, xs):
+    """x = 0 で固定（w = w' = 0）、x = L が自由端（M = V = 0）の片持ち梁（EI = 1）の x = xc に下向きの力 1 を掛けたときのたわみ。
+    [0, xc] と [xc, L] を s ∈ [0, 1] に写した 2 本を 8 つの状態 [w, w', w'', w'''] で並べ、solve_bvp で解く。
+    xc で w・w'・w'' が連続、せん断 w''' が 1 だけ跳ぶ（EI·w''' = −V）。公式を使わずに解く。"""
+    l1, l2 = xc, L - xc
+
+    def f(s, y):
+        return np.vstack([y[1] * l1, y[2] * l1, y[3] * l1, 0 * s, y[5] * l2, y[6] * l2, y[7] * l2, 0 * s])
+
+    def bc(ya, yb):
+        return np.array([ya[0], ya[1], yb[0] - ya[4], yb[1] - ya[5], yb[2] - ya[6], ya[7] - yb[3] - 1.0, yb[6], yb[7]])
+
+    s = np.linspace(0, 1, 41)
+    sol = solve_bvp(f, bc, s, np.zeros((8, s.size)), tol=1e-12, max_nodes=100000)
+    assert sol.success, sol.message
+    out = []
+    for x in xs:
+        y = sol.sol(x / l1)[0] if x <= xc else sol.sol((x - xc) / l2)[4]
+        out.append(float(y))
+    return out
+
+
+def point_press(c):
+    """ボルトで固定した 2 枚を、テープの帯の中央を 1 点で押したときに、テープの内側・外側の縁の元の隙間を閉じるのに要る力。
+    元の隙間は、ボルトの所で接線が平らな形 δ·g(x)（弓なり g = 4(x/L)²、片端 g = ((x − (L − a))/a)²、x > L − a）。
+    閉じられる量 = P·(1/EI_A + 1/EI_B)·w(x) + P/(ℓ·b)·h/E_t。反りの合計 δ = 0.5 mm で要る力を出す。"""
+    L, a = c["L"], c["a"]
+    x2 = L - c["e"]; x1 = x2 - c["b"]; xc = (x1 + x2) / 2
+    w = point_cantilever(L, xc, [x1, x2, xc])
+    comp = 1 / c["EIA"] + (0 if not np.isfinite(c["EIB"]) else 1 / c["EIB"])
+    tape = c["h"] / c["Et"] / (c["ell"] * c["b"])
+
+    def g(x):
+        if a is None:
+            return 4 * (x / L) ** 2
+        return ((x - (L - a)) / a) ** 2 if x > L - a else 0.0
+    per = [comp * w[0] + tape, comp * w[1] + tape]
+    need = max(0.5 * g(x) / p for x, p in zip([x1, x2], per))
+    return {"x1": x1, "x2": x2, "xc": xc, "w": w, "Preq": need}
+
+
 E_PC = 2400 * 30 * 2**3 / 12 / (1 - 0.37**2)
 E_ABS = 2300 * 30 * 3**3 / 12 / (1 - 0.35**2)
 BOLT = [
@@ -205,7 +246,9 @@ BOLT = [
 
 
 def main():
-    out = {"two": [], "rigid": [], "curl": [], "bolt": []}
+    out = {"two": [], "rigid": [], "curl": [], "bolt": [], "point": []}
+    for c in [x for x in BOLT if x["support"] == "clamp"]:
+        out["point"].append({**c, "EIB": None if not np.isfinite(c["EIB"]) else c["EIB"], "dsum": 0.5, **point_press(c)})
     for c in BOLT:
         L, a = c["L"], c["a"]
         xj = 0.0 if a is None else L - a

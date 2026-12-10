@@ -382,8 +382,8 @@
   "入れた反りを閉じるのに要る力（参考）": "Force needed to close the entered warp (reference)",
   "これより強く押せば隙間が閉じる（押す力 {0}）": "Pushing harder than this closes the gap (pushing force {0})",
   "上限の反りを閉じるのに要る力（参考）": "Force needed to close the warp limit (reference)",
-  "応力・剥離で決まる上限が式の範囲 R = {0} mm を超えるので、R を閉じる力": "The limit set by stress and peel exceeds the formula range R = {0} mm, so this is the force that closes R",
-  "応力・剥離で決まる反りの合計の上限 {0} mm を閉じる力": "Force that closes the warp-sum limit of {0} mm set by stress and peel",
+  "応力・ひずみ・剥離で決まる上限が式の範囲 R = {0} mm を超えるので、R を閉じる力": "The limit set by stress, strain, and peel exceeds the formula range R = {0} mm, so this is the force that closes R",
+  "応力・ひずみ・剥離で決まる反りの合計の上限 {0} mm を閉じる力": "Force that closes the warp-sum limit of {0} mm set by stress, strain, and peel",
   "押す力 P": "Pushing force P",
   "入れた反りを閉じるのに要る力": "Force needed to close the entered warp",
   "上限の反りを閉じるのに要る力": "Force needed to close the warp limit",
@@ -393,5 +393,7 @@
   "押す力で閉じられる反りの合計": "Warp sum the pushing force can close",
   "P·(1/EI_A + 1/EI_B)·w(x) + P·h / (E_t·ℓ·b) ≥ 縁の元の隙間。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）": "P·(1/EI_A + 1/EI_B)·w(x) + P·h / (E_t·ℓ·b) ≥ original gap at the edge. w(x) = x²(3x_c − x)/6 (x ≤ x_c), x_c²(3x − x_c)/6 (x > x_c)",
   "{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（P = {4} N、x_c = {5} mm）": "{0} edge: (plates {1} + tape {2}) ÷ original gap {3} × (δ_A + δ_B) (P = {4} N, x_c = {5} mm)",
-  "P_要 = P × (δ_A + δ_B) ÷ 閉じられる反りの合計": "P_req = P × (δ_A + δ_B) ÷ warp sum that can be closed"
+  "P_要 = (δ_A + δ_B) × 縁の元の隙間 ÷ 1 N あたり閉じられる量（厳しい方の縁）": "P_req = (δ_A + δ_B) × original gap at the edge ÷ amount closed per 1 N (at the governing edge)",
+  "テープの所に元の隙間が無いので 0": "0, because there is no original gap at the tape",
+  "P_上限 = S_0 × 縁の元の隙間 ÷ 1 N あたり閉じられる量。S_0 は応力・ひずみ・剥離エネルギーで決まる上限のうち最小（R を超えるときは R）": "P_limit = S_0 × original gap at the edge ÷ amount closed per 1 N. S_0 is the smallest of the limits set by stress, strain, and peel energy (R when it exceeds R)"
 }

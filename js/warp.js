@@ -249,12 +249,12 @@
     if (point && !noGap) {
       const C = 1 / EIA + 1 / EIB, tapeC = h / Et / (ell * b);
       xc = (x1 + x2) / 2;
-      need = 0; closure = Infinity;
+      need = 0; closure = Infinity; closurePlate = 0; closureTape = 0;
       for (const [x, name] of [[x1, 'inner'], [x2, 'outer']]) {
         const g = shapeAt(x);
         if (!(g > 0)) continue;
         const per = C * pointDefl(x + L / 2, xc + L / 2) + tapeC;
-        if (g / per > need) { need = g / per; closure = push / need; closurePlate = push * (per - tapeC); closureTape = push * tapeC; gapEdge = { edge: name, gap: g, x }; }
+        if (g / per > need) { need = g / per; closure = push / need; closurePlate = push * (per - tapeC); closureTape = push * tapeC; gapEdge = { edge: name, gap: g, x, per }; }
       }
     } else if (bolt && !noGap) {
       const C = 1 / EIA + 1 / EIB, q = p / 1000 * ell;
@@ -322,7 +322,7 @@
       closure, limits, S, range, out, checks, ok, same, dist,
       platen, A, B, L, b, p,
       press: platen ? 'platen' : point ? 'point' : 'roller', push, pushUnit, xc,
-      pushNeed: need, Preq: need === null ? null : need * dsum, PreqS: need === null ? null : need * S0, S0
+      pushNeed: need, Preq: need === null ? null : need * dsum, PreqS: need === null ? null : need * Math.min(S0, range), PreqSOut: need === null ? null : S0 > range * (1 + 1e-12), S0
     };
   }
 
@@ -364,7 +364,10 @@
     ];
     if (r.press === 'point' && !r.noGap) {
       rows.push({ out: r.out.gap, key: 'closure', label: t('押す力で閉じられる反りの合計'), formula: t('P·(1/EI_A + 1/EI_B)·w(x) + P·h / (E_t·ℓ·b) ≥ 縁の元の隙間。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（P = {4} N、x_c = {5} mm）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.push), f(r.xc + r.L / 2)), value: r.closure, unit: 'mm' });
-      rows.push({ key: 'Preq', label: t('入れた反りを閉じるのに要る力'), formula: t('P_要 = P × (δ_A + δ_B) ÷ 閉じられる反りの合計'), sub: `${f(r.push)} × ${f(r.dsum)} / ${f(r.closure)}`, value: r.Preq, unit: 'N' });
+      const per = r.gapEdge ? r.gapEdge.per : null;
+      const none = t('テープの所に元の隙間が無いので 0');
+      rows.push({ key: 'Preq', label: t('入れた反りを閉じるのに要る力'), formula: t('P_要 = (δ_A + δ_B) × 縁の元の隙間 ÷ 1 N あたり閉じられる量（厳しい方の縁）'), sub: per === null ? none : `${f(r.dsum)} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.Preq, unit: 'N' });
+      rows.push({ key: 'PreqS', label: t('上限の反りを閉じるのに要る力'), formula: t('P_上限 = S_0 × 縁の元の隙間 ÷ 1 N あたり閉じられる量。S_0 は応力・ひずみ・剥離エネルギーで決まる上限のうち最小（R を超えるときは R）'), sub: per === null ? none : `${f(Math.min(r.S0, r.range))} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.PreqS, unit: 'N' });
     } else if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
     if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
     const names = { sigma: '応力', eps: 'ひずみ', G: '剥離エネルギー', gap: '隙間' };

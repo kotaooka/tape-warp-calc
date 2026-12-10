@@ -186,12 +186,11 @@
       !bolt && res.center && [t('中央に隙間ができる向き（参考）'), t('内側の引張（端から{0} mm）', sig(L / 2 - res.xMin, 2)), kPa(res.center.sigma), 'kPa', { ok: res.center.sigma <= res.sigAllow * (1 + 1e-12), ratio: res.center.ratio }],
       [t('同じ向きに反った場合（参考）'), t('反りの差 {0} mm', plain(+res.ddiff.toPrecision(12))), kPa(res.same.sigma), 'kPa', { ok: res.same.ok, ratio: res.same.ratio }],
       res.pushNeed !== null && [t('入れた反りを閉じるのに要る力（参考）'), t('これより強く押せば隙間が閉じる（押す力 {0}）', force(res.push)), forceNum(res.Preq), forceUnit, { ok: null }],
-      res.pushNeed !== null && (res.S0 > res.range
-        ? [t('上限の反りを閉じるのに要る力（参考）'), t('応力・剥離で決まる上限が式の範囲 R = {0} mm を超えるので、R を閉じる力', sig(res.range)), forceNum(res.pushNeed * res.range), forceUnit, { ok: null }]
-        : [t('上限の反りを閉じるのに要る力（参考）'), t('応力・剥離で決まる反りの合計の上限 {0} mm を閉じる力', sig(res.S0)), forceNum(res.PreqS), forceUnit, { ok: null }])
+      res.pushNeed !== null && [t('上限の反りを閉じるのに要る力（参考）'), res.PreqSOut ? t('応力・ひずみ・剥離で決まる上限が式の範囲 R = {0} mm を超えるので、R を閉じる力', sig(res.range)) : t('応力・ひずみ・剥離で決まる反りの合計の上限 {0} mm を閉じる力', sig(res.S0)), forceNum(res.PreqS), forceUnit, { ok: null }]
     ].filter(Boolean);
     $('res').innerHTML = `<table class="res">${[...rows, ...ref].map(r => `<tr><th>${esc(r[0])}<small>${esc(r[1])}</small></th><td>${esc(r[2])}<span class="u">${esc(r[3])}</span>${mark(r[4])}</td></tr>`).join('')}</table>`;
     const okMark = c => c.ok === null ? '' : c.ok ? '○' : '✕';
+    const cu = res.pushUnit === 'gf' ? 'gf' : 'N', cf = v => res.pushUnit === 'gf' ? +(v / W.GF).toPrecision(12) : v;
     copyRows = [
       [t('項目'), t('値'), t('単位'), t('許容'), t('判定')],
       [t('品番'), res.tape.id, '', '', ''], [t('反りの形'), res.shape === 'end' ? t('片端だけ反る') : t('弓なり'), '', '', ''], ...(res.shape === 'end' ? [[t('反っている長さ a'), res.a, 'mm', '', '']] : []), [t('テープ厚 h'), res.h, 'mm', '', ''], ...(bolt ? [[t('テープの貼り方'), t('片端ボルト＋反対の端に横向き'), '', '', ''], [t('ボルトの所'), t(res.support === 'pin' ? 'ピン' : '固定'), '', '', ''], [t('ボルトから端まで L'), L, 'mm', '', ''], [t('テープ幅 b'), res.b, 'mm', '', ''], [t('横に貼る長さ ℓ'), res.ell, 'mm', '', ''], [t('端からの距離 e'), res.e, 'mm', '', '']] : [[t('貼る長さ L'), L, 'mm', '', ''], [t('テープ幅 b'), res.b, 'mm', '', '']]),
@@ -204,7 +203,7 @@
       [t('端のひずみ'), res.eps * 100, '%', res.epsAllow === null ? '' : res.epsAllow * 100, okMark(C.eps)],
       [t('剥離エネルギー'), res.G * 1000, 'J/m²', res.Gc / res.sf * 1000, C.G.ok ? '○' : '✕'],
       [t('隙間'), res.dsum, 'mm', res.platen ? '' : res.out.gap ? t('>{0}（式の範囲外）', res.range) : res.closure, okMark(C.gap)],
-      ...(res.press === 'point' ? [[t('押す力 P'), res.push, 'N', '', ''], ...(res.pushNeed === null ? [] : [[t('入れた反りを閉じるのに要る力'), res.Preq, 'N', '', ''], [t('上限の反りを閉じるのに要る力'), res.pushNeed * Math.min(res.S0, res.range), 'N', '', res.S0 > res.range ? t('式の範囲 R を閉じる力') : '']])] : [])
+      ...(res.press === 'point' ? [[t('押す力 P'), cf(res.push), cu, '', ''], ...(res.pushNeed === null ? [] : [[t('入れた反りを閉じるのに要る力'), cf(res.Preq), cu, '', ''], [t('上限の反りを閉じるのに要る力'), cf(res.PreqS), cu, '', res.PreqSOut ? t('式の範囲 R を閉じる力') : '']])] : [])
     ];
   }
 

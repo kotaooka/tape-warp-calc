@@ -509,14 +509,24 @@ for (const c of EXP.bolt) {
     check(`${c.name}：要る力で押すと隙間は ○`, at.checks.gap.ok, true);
     check(`${c.name}：要る力より 1% 弱いと隙間は ✕`, W.analyze(pushInput(c, r.Preq * 0.99)).checks.gap.ok, false);
     const S0 = Math.min(...['sigma', 'eps', 'G'].map(k => r.limits[k]).filter(v => v !== null));
-    rel(`${c.name}：上限を閉じるのに要る力で押すと、隙間の上限は応力・剥離の上限と同じ`, W.analyze(pushInput(c, r.PreqS)).limits.gap, S0, 1e-9);
+    rel(`${c.name}：上限を閉じるのに要る力で押すと、隙間の上限は応力・ひずみ・剥離の上限（R まで）と同じ`, W.analyze(pushInput(c, r.PreqS)).limits.gap, Math.min(S0, r.range), 1e-9);
+    const ex = W.explainRows(r);
+    rel(`${c.name}：解説の要る力の行は結果の値`, ex.find(x => x.key === 'Preq').value, c.Preq, 1e-6);
+    rel(`${c.name}：解説の上限の力の行は結果の値`, ex.find(x => x.key === 'PreqS').value, r.PreqS, 1e-12);
   }
   const c = EXP.point.find(x => x.name === 'ボルト 固定 相手が剛体');
   const EIA = W.flexural(2400, 0.37, 30, 2);
   const f = CANT.forward({ E: 2400 / (1 - 0.37 ** 2), b: 30, h: 2, L: c.xc, d: 0.1, th: 0, pe: 0, tl: 0 });
   rel('相手が剛体：押す位置のたわみ 0.1 mm の力が cantilever-calc の P = 3EI·δ/L³ と一致', 0.1 * EIA / W.pointDefl(c.xc, c.xc), f.P, 1e-9);
   rel('単位 gf：1000 gf は 9.80665 N と同じ', W.analyze(pushInput(c, 1000, 'gf')).limits.gap, W.analyze(pushInput(c, 9.80665)).limits.gap, 1e-12);
-  check('単位 gf：要る力は N で出す', W.analyze(pushInput(c, 1000, 'gf')).Preq, W.analyze(pushInput(c, 1)).Preq, 1e-12);
+  check('単位 gf：100 gf は 0.980665 N として使う', W.analyze(pushInput(c, 100, 'gf')).push, 0.980665, 1e-12);
+  {
+    const z = W.analyze({ ...pushInput(c, 1), shape: 'end', a: 10, e: 20 });
+    check('テープの所に元の隙間が無い：要る力は 0', z.Preq, 0);
+    check('テープの所に元の隙間が無い：上限の力も 0（NaN にしない）', z.PreqS, 0);
+    check('テープの所に元の隙間が無い：テープの縮みにローラーの値を残さない', z.closureTape, 0);
+    truthy('テープの所に元の隙間が無い：解説の行は数値の式を出さない', !W.explainRows(z).find(x => x.key === 'Preq').sub.includes('∞'));
+  }
   const pin = W.analyze({ ...pushInput(c, 1), support: 'pin' });
   check('1 点で押す：ピンは隙間を判定しない', pin.limits.gap, null);
   check('1 点で押す：ピンは要る力を出さない', pin.Preq, null);

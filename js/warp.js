@@ -247,7 +247,7 @@
     let closureTape = noGap ? null : p / 1000 * h / Et;
     let closure = null, closurePlate = null, gapEdge = null, need = null, xc = null;
     if (point && !noGap) {
-      const C = 1 / EIA + 1 / EIB, tapeC = h / Et / (ell * b);
+      const C = 1 / EIA, tapeC = h / Et / (ell * b);
       xc = (x1 + x2) / 2;
       need = 0; closure = Infinity; closurePlate = 0; closureTape = 0;
       for (const [x, name] of [[x1, 'inner'], [x2, 'outer']]) {
@@ -363,7 +363,7 @@
       { key: 'Gallow', label: t('許容の剥離エネルギー'), formula: t('G_c / 安全率 = 2P / 安全率'), sub: t('2 × {0} N/cm ÷ 10（→ N/mm）÷ {1} × 1000（→ J/m²）', f(r.peel), f(r.sf)), value: r.Gc / r.sf * 1000, unit: 'J/m²' }
     ];
     if (r.press === 'point' && !r.noGap) {
-      rows.push({ out: r.out.gap, key: 'closure', label: t('押す力で閉じられる反りの合計'), formula: t('P·(1/EI_A + 1/EI_B)·w(x) + P·h / (E_t·ℓ·b) ≥ 縁の元の隙間。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（P = {4} N、x_c = {5} mm）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.push), f(r.xc + r.L / 2)), value: r.closure, unit: 'mm' });
+      rows.push({ out: r.out.gap, key: 'closure', label: t('押す力で閉じられる反りの合計'), formula: t('P·w(x) / EI_A + P·h / (E_t·ℓ·b) ≥ 縁の元の隙間（押すのは部品A、Bは動かない）。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（P = {4} N、x_c = {5} mm）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.push), f(r.xc + r.L / 2)), value: r.closure, unit: 'mm' });
       const per = r.gapEdge ? r.gapEdge.per : null;
       const none = t('テープの所に元の隙間が無いので 0');
       rows.push({ key: 'Preq', label: t('入れた反りを閉じるのに要る力'), formula: t('P_要 = (δ_A + δ_B) × 縁の元の隙間 ÷ 1 N あたり閉じられる量（厳しい方の縁）'), sub: per === null ? none : `${f(r.dsum)} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.Preq, unit: 'N' });

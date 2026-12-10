@@ -527,6 +527,12 @@ for (const c of EXP.bolt) {
     check('テープの所に元の隙間が無い：テープの縮みにローラーの値を残さない', z.closureTape, 0);
     truthy('テープの所に元の隙間が無い：解説の行は数値の式を出さない', !W.explainRows(z).find(x => x.key === 'Preq').sub.includes('∞'));
   }
+  {
+    const flex = EXP.point.find(x => x.name === 'ボルト 固定 弓なり 例');
+    rel('押すのは部品 A だけ：相手が ABS でも剛体でも要る力は同じ（scipy の値どうし）', flex.Preq, c.Preq, 1e-9);
+    rel('押すのは部品 A だけ：相手が ABS でも剛体でも要る力は同じ（計算）', W.analyze(pushInput(flex, 1)).Preq, W.analyze(pushInput(c, 1)).Preq, 1e-12);
+    truthy('部品 A が剛体なら、隙間はテープの縮みだけで閉じる（要る力がとても大きい）', W.analyze({ ...pushInput(flex, 1), A: { mat: 'rigid', t: 2, B: 30, d: 0.3 } }).Preq > 1000 * W.analyze(pushInput(flex, 1)).Preq);
+  }
   const pin = W.analyze({ ...pushInput(c, 1), support: 'pin' });
   check('1 点で押す：ピンは隙間を判定しない', pin.limits.gap, null);
   check('1 点で押す：ピンは要る力を出さない', pin.Preq, null);

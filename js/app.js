@@ -68,7 +68,7 @@
     $('pBox').hidden = st.press !== 'roller';
     $('pushBox').hidden = st.press !== 'point';
     $('pHint').textContent = st.press === 'point'
-      ? t('テープの帯の中央を、帯の横の長さℓ全体に当たる道具で押すとみなします。その力で隙間が閉じるかを判定し、閉じるのに要る力も出します。押す道具が板の端まで覆うときは、ローラー・手で圧着を選んでください。')
+      ? t('部品Aの側から、テープの帯の中央を、帯の横の長さℓ全体に当たる道具で押し、部品Bは動かないとみなします。その力で隙間が閉じるかを判定し、閉じるのに要る力も出します。押す道具が板の端まで覆うときは、ローラー・手で圧着を選んでください。')
       : t('3Mはテープに約100kPaが掛かるように押すことを勧めています。平板で挟むと板は平らになるので、隙間の判定はしません。');
     $('sigBox').hidden = st.allow !== 'custom';
     document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.shape)));

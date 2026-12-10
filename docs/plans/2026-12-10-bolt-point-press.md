@@ -1,6 +1,6 @@
 # ボルトの形でテープの中央を 1 点で押す 実装計画
 
-状態：進行中
+状態：完了
 
 - 仕様：SPEC.md（追加：ボルトの形でテープの中央を 1 点で押す（v1.6））
 - 目的：板幅・板厚・ボルトからの距離を決めたとき、貼れる反りの上限と、それを平らに押し付けるのに要る力を同じ画面で出す
@@ -44,4 +44,4 @@
 
 ## 最後の確認
 - [x] `node tools/make-en.js`・`node tests/test.js`・`python scripts/check-leaks.py .`
-- [ ] qc-workbench-new-tool の `references/verify.md`
+- [x] qc-workbench-new-tool の `references/verify.md`

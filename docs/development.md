@@ -21,6 +21,7 @@ icons/                 アプリアイコン（tools/make_icons.py で作る）
 docs/screenshots/      README 用のスクリーンショット（tools/screenshots.py で撮る）
 tests/test.js          検算テスト
 tests/make_expected.py 独立した実装（scipy の solve_bvp）で期待値 tests/expected.json を作る
+tests/cantilever.js    cantilever-calc（片持ち梁のたわみ計算）の js/cantilever.js の写し。1 点で押す形の照合に使う
 scripts/               漏れの検査（check-leaks.py）と画面の自動検査（check-web.mjs）
 design/                合意したデザイン案
 .github/workflows/     push 時の自動テストとセキュリティ検査
@@ -59,6 +60,7 @@ python tests/make_expected.py
 - **戻りの解**（`springback`）：相対の開き u(x) を対称解 C1·cosh βx·cos βx + C2·sinh βx·sin βx とし、x = L/2 で u'' = κ0、u''' = 0 の 2 元連立で C1・C2 を出す。βL が大きいと cosh があふれるので、cosh βx・sinh βx を cosh(βL/2) で割った形（指数の差）で計算する
 - **片端だけ反る形**（`springbackCurl`）：区間ごとに一定の元の曲率を持つ梁を `piecewise` で解く。各区間の解を、左端から減る e^(−βτ)(cos βτ, sin βτ) と右端から減る e^(βτ)(cos βτ, sin βτ)（τ は区間の端からの距離）の 4 つの組み合わせで表すので、βL が大きくてもあふれない。両端で u'' = κ、u''' = 0、境目で u・u'・u''' が連続、u'' が曲率の差だけ跳ぶ条件を、部分ピボットのガウスの消去で解く。反った端は x = +L/2
 - **片端ボルト＋横向き**（`springbackBolt`）：`piecewise` に区間ごとの床の有無 `fnd` と左端の条件 `left`（'clamp'：u = u' = 0、'pin'：u = 0・u'' = κ）を渡す。床の無い区間は多項式 1, τ, τ², τ³（τ は区間の長さで割った値）で表す。ボルトは x = −L/2、テープの帯は [L/2 − e − b, L/2 − e]。帯の中の最大・最小は 4000 分割のあと三分探索で詰める。隙間は `boltGap`（帯だけに q = p·ℓ を掛けた片持ち梁の、縁の位置のたわみ）。`dist` は全長の点に `tape` の印を付け、帯の中を 60 分割で足す（横から見た図・3D は全長、分布の図は帯の中だけを使う）。期待値は `tests/make_expected.py` の `bolt_beams`（solve_ivp の射撃法、lstsq で残差を確かめる）
+- **テープの中央を 1 点で押す**（`press: 'point'`、片端ボルトだけ）：押す力は `push` と `pushUnit`（'N'・'gf'。gf は `GF` = 0.00980665 を掛けて N にする）。押す点はボルトから x_c = L − e − b/2。`pointDefl(x, xc)` は EI = 1 の片持ち梁の途中に力 1 を掛けたたわみ。縁ごとに 1 N あたり閉じられる量（押すのは部品 A だけなので板 w/EI_A ＋ テープ h/(E_t·ℓ·b)）で元の隙間を割り、大きい方を `pushNeed`（反りの合計 1 mm を閉じる力）とする。`Preq` = pushNeed × 反りの合計、`PreqS` = pushNeed × 応力・ひずみ・剥離で決まる上限 `S0`。ピンでは隙間を判定せず、どれも null。期待値は `tests/make_expected.py` の `point_cantilever`（solve_bvp で押す点の前後を 8 つの状態で解く）と、`tests/cantilever.js` の `forward()`
 - **端の引張の合計**（`tension`）：反った端から内側へ 4000 分割で伸びが 0 になる所を探し、二分法で詰めてから、シンプソン則（2000 分割）で伸びを積分する
 - **内側の最小**：u を 4000 分割で探してから三分探索で詰める。中央に隙間ができる向きの引張は、この最小値の符号を変えたもの
 - **向き**：u'' = κ0 > 0 は、2 枚が中央で当たり両端が開く向き。端の u が正（引張）になる。横から見た図も、貼る前は両端に隙間ができる形で描く
@@ -78,6 +80,7 @@ python tests/make_expected.py
 - 弾性床上の梁：M. Hetényi「Beams on Elastic Foundation」（半無限梁の端のモーメント）
 - 隙間の閉じられる量：等分布荷重を受ける片持ち梁の先端のたわみ qa⁴/(8EI)（材料力学の教科書の公式）に、テープの圧縮 p·h/E を足したもの
 - 片端ボルトの形：途中の範囲 [s1, s2] だけに等分布荷重 q を受ける片持ち梁の任意の点のたわみは、集中荷重の公式 y = P·s²(3x − s)/(6EI)（s ≤ x）、P·x²(3s − x)/(6EI)（s > x）（Roark's Formulas for Stress and Strain の片持ち梁の表、材料力学の教科書の公式）を荷重の範囲で積分したもの。固定（u = u′ = 0）とピン（u = 0、曲げモーメント 0）の境界条件、縁の応力の目安 6M/(ℓb²)（長方形断面の断面係数 ℓb²/6 で M を割ったもの）も同じく教科書の公式。反りの形をボルトの所で接線が平らな片持ちの形（端の隙間 4δ）とみなすのはこのツールの仮定（SPEC.md）
+- 1 gf = 0.00980665 N：標準重力加速度 9.80665 m/s²（第 3 回国際度量衡総会 1901 年の定義値）
 - 剥離に要るエネルギー G_c = 2P：剥離角 θ の剥離試験のエネルギー解放率 G = P(1 − cos θ)（Kendall 1975）で θ = 180° としたもの
 - 樹脂の弾性率（ISO 527、23°C）：
   - PC 2400：Covestro Makrolon 2405（https://protolabs.com/media/t1on53hr/makrolon-2405.pdf）

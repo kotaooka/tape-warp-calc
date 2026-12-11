@@ -7,8 +7,9 @@
     L: 150, b: 12, press: 'roller', p: 100, shape: 'bow', a: 40, mount: 'strip', support: 'clamp', ell: null, e: 0,
     A: { mat: 'PC', E: 2400, nu: 0.37, t: 2, B: 30, d: 0.3 },
     B: { mat: 'ABS', E: 2300, nu: 0.35, t: 3, B: 30, d: 0.2 },
-    allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2
+    allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2, push: 1, pushUnit: 'N'
   };
+  const GF = 0.00980665;
 
   const A_MIN = 0.01;
   // 画面の文の訳（js/i18n.js）。Node では差し込みだけ行う
@@ -152,6 +153,10 @@
     return { beta, uEnd: u(h), u, ...tension(u, h, -h, beta) };
   }
 
+  function pointDefl(x, xc) {
+    return x <= xc ? x * x * (3 * xc - x) / 6 : xc * xc * (3 * x - xc) / 6;
+  }
+
   function gapClosure({ p, b, L, arm, EIA, EIB, h, Et }) {
     const q = p * b, a = arm === undefined ? L / 2 : arm;
     return q * a ** 4 / 8 * (1 / EIA + 1 / EIB) + p * h / Et;
@@ -187,12 +192,16 @@
     if (!(Et > 0)) bad.push('Et');
     if (!(L > 0)) bad.push('L');
     if (!(b > 0)) bad.push('b');
-    const platen = inp.press === 'platen';
+    const platen = inp.press === 'platen', point = inp.press === 'point';
+    const pushUnit = point ? inp.pushUnit : null;
+    const push = point ? num(inp.push) * (pushUnit === 'gf' ? GF : 1) : null;
+    if (point && !['N', 'gf'].includes(pushUnit)) bad.push('pushUnit');
+    else if (point && !(push > 0)) bad.push('push');
     const shape = inp.shape === undefined || inp.shape === null || inp.shape === '' ? 'bow' : inp.shape;
     if (!['bow', 'end'].includes(shape)) bad.push('shape');
     const a = shape === 'end' ? num(inp.a) : null;
     if (shape === 'end' && !(a >= A_MIN && (!(L > 0) || a <= L * (1 + 1e-12)))) bad.push('a');
-    if (!platen && !(p > 0)) bad.push('p');
+    if (!platen && !point && !(p > 0)) bad.push('p');
     if (!(sf >= 1)) bad.push('sf');
     const allowRow = ALLOW.find(a => a.id === inp.allow) || ALLOW[0];
     const sigKPa = allowRow.id === 'custom' ? num(inp.sigmaAllow) : allowRow.kPa;
@@ -203,6 +212,7 @@
     const mount = inp.mount === undefined || inp.mount === null || inp.mount === '' ? 'strip' : inp.mount;
     if (!['strip', 'bolt'].includes(mount)) bad.push('mount');
     const bolt = mount === 'bolt';
+    if (point && !bolt) bad.push('press');
     const support = !bolt ? null : inp.support === undefined || inp.support === null || inp.support === '' ? 'clamp' : inp.support;
     if (bolt && !['clamp', 'pin'].includes(support)) bad.push('support');
     const ell = bolt ? (inp.ell === undefined || inp.ell === null || inp.ell === '' ? Math.min(A.B, B.B) : num(inp.ell)) : null;
@@ -234,9 +244,19 @@
     const arm = shape === 'end' ? Math.min(a, L) : L / 2;
     const noGap = platen || support === 'pin';
     const shapeAt = bolt && shape === 'bow' ? (x => 4 * ((x + L / 2) / L) ** 2) : shape === 'end' ? (x => x > L / 2 - a ? ((x - (L / 2 - a)) / a) ** 2 : 0) : (x => (2 * x / L) ** 2);
-    const closureTape = noGap ? null : p / 1000 * h / Et;
-    let closure = null, closurePlate = null, gapEdge = null;
-    if (bolt && !noGap) {
+    let closureTape = noGap ? null : p / 1000 * h / Et;
+    let closure = null, closurePlate = null, gapEdge = null, need = null, xc = null;
+    if (point && !noGap) {
+      const C = 1 / EIA, tapeC = h / Et / (ell * b);
+      xc = (x1 + x2) / 2;
+      need = 0; closure = Infinity; closurePlate = 0; closureTape = 0;
+      for (const [x, name] of [[x1, 'inner'], [x2, 'outer']]) {
+        const g = shapeAt(x);
+        if (!(g > 0)) continue;
+        const per = C * pointDefl(x + L / 2, xc + L / 2) + tapeC;
+        if (g / per > need) { need = g / per; closure = push / need; closurePlate = push * (per - tapeC); closureTape = push * tapeC; gapEdge = { edge: name, gap: g, x, per }; }
+      }
+    } else if (bolt && !noGap) {
       const C = 1 / EIA + 1 / EIB, q = p / 1000 * ell;
       let best = Infinity;
       for (const [x, name] of [[x1, 'inner'], [x2, 'outer']]) {
@@ -258,6 +278,7 @@
       gap: closure
     };
     const S = Math.min(...Object.values(limits).filter(v => v !== null));
+    const S0 = Math.min(...['sigma', 'eps', 'G'].map(k => limits[k]).filter(v => v !== null));
     const range = shape === 'end' ? Math.min(a, L) / 50 : L / 100;
     const isOut = v => v === null ? null : v > range * (1 + 1e-12);
     const out = { sigma: isOut(limits.sigma), eps: isOut(limits.eps), G: isOut(limits.G), gap: isOut(limits.gap), S: isOut(S) };
@@ -299,7 +320,9 @@
       force: ks * tw * unit.tensionInt * dsum, lineLoad: r.sigma * tw, forceAtS: ks * tw * unit.tensionInt * S,
       center: bolt ? { sigma: -ks * Math.min(0, unit.uMin) * dsum, eps: -Math.min(0, unit.uMin) * dsum / h, ratio: -ks * Math.min(0, unit.uMin) * dsum / sigAllow } : shape === 'end' ? null : { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
       closure, limits, S, range, out, checks, ok, same, dist,
-      platen, A, B, L, b, p
+      platen, A, B, L, b, p,
+      press: platen ? 'platen' : point ? 'point' : 'roller', push, pushUnit, xc,
+      pushNeed: need, Preq: need === null ? null : need * dsum, PreqS: need === null ? null : need * Math.min(S0, range), PreqSOut: need === null ? null : S0 > range * (1 + 1e-12), S0
     };
   }
 
@@ -339,7 +362,13 @@
       { key: 'G', label: t('剥離エネルギー'), formula: t('G = ½·(E_t / h)·u_端²'), sub: t('0.5 × ({0} / {1}) × {2}² × 1000（N/mm → J/m²）', f(r.Et), f(r.h), f(uE)), value: r.G * 1000, unit: 'J/m²' },
       { key: 'Gallow', label: t('許容の剥離エネルギー'), formula: t('G_c / 安全率 = 2P / 安全率'), sub: t('2 × {0} N/cm ÷ 10（→ N/mm）÷ {1} × 1000（→ J/m²）', f(r.peel), f(r.sf)), value: r.Gc / r.sf * 1000, unit: 'J/m²' }
     ];
-    if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
+    if (r.press === 'point' && !r.noGap) {
+      rows.push({ out: r.out.gap, key: 'closure', label: t('押す力で閉じられる反りの合計'), formula: t('P·w(x) / EI_A + P·h / (E_t·ℓ·b) ≥ 縁の元の隙間（押すのは部品A、Bは動かない）。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（P = {4} N、x_c = {5} mm）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.push), f(r.xc + r.L / 2)), value: r.closure, unit: 'mm' });
+      const per = r.gapEdge ? r.gapEdge.per : null;
+      const none = t('テープの所に元の隙間が無いので 0');
+      rows.push({ key: 'Preq', label: t('入れた反りを閉じるのに要る力'), formula: t('P_要 = (δ_A + δ_B) × 縁の元の隙間 ÷ 1 N あたり閉じられる量（厳しい方の縁）'), sub: per === null ? none : `${f(r.dsum)} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.Preq, unit: 'N' });
+      rows.push({ key: 'PreqS', label: t('上限の反りを閉じるのに要る力'), formula: t('P_上限 = S_0 × 縁の元の隙間 ÷ 1 N あたり閉じられる量。S_0 は応力・ひずみ・剥離エネルギーで決まる上限のうち最小（R を超えるときは R）'), sub: per === null ? none : `${f(Math.min(r.S0, r.range))} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.PreqS, unit: 'N' });
+    } else if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
     if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
     const names = { sigma: '応力', eps: 'ひずみ', G: '剥離エネルギー', gap: '隙間' };
     const parts = Object.keys(lim).filter(k => lim[k] !== null).map(k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`));
@@ -347,7 +376,7 @@
     return rows;
   }
 
-  const api = { TAPES, MATERIALS, ALLOW, CONDITIONS, EXAMPLE, flexural, springback, springbackCurl, gapClosure, analyze, explainRows };
+  const api = { TAPES, MATERIALS, ALLOW, CONDITIONS, EXAMPLE, GF, pointDefl, flexural, springback, springbackCurl, gapClosure, analyze, explainRows };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WARP = api;
 })(typeof self !== 'undefined' ? self : this);

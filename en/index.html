@@ -114,6 +114,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .seg button { border: 0; background: var(--bg); color: var(--ink2); font: inherit; font-size: .85rem; padding: 6px 12px; cursor: pointer; }
 .seg.full { display: grid; grid-template-columns: 1fr 1fr; }
 .seg.full button { padding: 7px 8px; line-height: 1.35; }
+.seg.full.c3 { grid-template-columns: 1fr 1fr 1fr; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .msg { border-radius: 6px; padding: 8px 10px; font-size: .88rem; }
 .msg.err { background: var(--ng-weak); color: var(--ng); }
@@ -272,8 +273,12 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         <div class="seg full" id="shape" role="group" aria-label="Warp shape"><button type="button" data-v="bow" aria-pressed="true">Bow (center lifts)</button><button type="button" data-v="end" aria-pressed="false">Curl at one end</button></div>
         <div class="fields" id="aBox" hidden><div class="field"><label for="a">Curled length <b>a</b> [mm]</label><input type="text" id="a" inputmode="decimal"></div></div>
         <p class="hint" id="aHint" hidden>Both plates are assumed to curl over the length a at the same end and be flat elsewhere. The warp δ is how far that end lifts from the flat part. With a = L, it is a plate measured by holding one end down and measuring the lift of the other end.</p>
-        <div class="seg full" id="press" role="group" aria-label="Pressing method"><button type="button" data-v="roller" aria-pressed="true">Roller or hand pressure</button><button type="button" data-v="platen" aria-pressed="false">Clamp between flat plates</button></div>
+        <div class="seg full" id="press" role="group" aria-label="Pressing method"><button type="button" data-v="roller" aria-pressed="true">Roller or hand pressure</button><button type="button" data-v="platen" aria-pressed="false">Clamp between flat plates</button><button type="button" data-v="point" aria-pressed="false" hidden>Push at the tape center</button></div>
         <div class="fields" id="pBox"><div class="field"><label for="p">Application pressure [kPa]</label><input type="text" id="p" inputmode="decimal"></div></div>
+        <div class="fields" id="pushBox" hidden>
+          <div class="field"><label for="push">Pushing force <b>P</b></label><input type="text" id="push" inputmode="decimal"></div>
+          <div class="field"><label for="pushUnit">Force unit</label><select id="pushUnit"><option value="N">N</option><option value="gf">gf</option></select></div>
+        </div>
         <p class="hint" id="pHint">3M recommends pressing so that the tape gets about 100 kPa. Clamping between flat plates makes the plates flat, so the gap is not checked.</p>
       </div>
       <div class="box">

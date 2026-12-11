@@ -147,6 +147,7 @@ table.res tr + tr { border-top: 1px solid var(--grid); }
 .judge { display: inline-block; border-radius: 4px; padding: 0 6px; margin-left: 6px; font-family: var(--f-ui); font-size: .8rem; font-weight: 700; }
 .judge.ok { background: var(--ok-weak); color: var(--ok); }
 .judge.ng { background: var(--ng-weak); color: var(--ng); }
+.judge.warn { background: var(--warn-weak); color: var(--warn); }
 .legend { display: flex; gap: 14px; font-size: .78rem; color: var(--ink2); flex-wrap: wrap; }
 .legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; background: var(--c); }
 .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5px); }
@@ -166,6 +167,7 @@ footer a { color: inherit; }
 .verdict { min-height: 76px; display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 12px 20px; align-items: center; }
 .verdict .mark { font: 700 1.05rem var(--f-ui); border-radius: 6px; padding: 10px 14px; white-space: nowrap; background: var(--bg); color: var(--muted); }
 .verdict .mark.ng { background: var(--ng-weak); color: var(--ng); }
+.verdict .mark.warn { background: var(--warn-weak); color: var(--warn); }
 .verdict .mark.ok { background: var(--ok-weak); color: var(--ok); }
 .kpi span { display: block; font-size: .75rem; color: var(--ink2); }
 .kpi b { font: 500 1.35rem var(--f-num); font-variant-numeric: tabular-nums; }
@@ -308,7 +310,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
           <div class="field"><label for="epsAllow">許容ひずみ [%]（任意）</label><input type="text" id="epsAllow" inputmode="decimal" placeholder="例 50"></div>
           <div class="field"><label for="sf">剥離の安全率</label><input type="text" id="sf" inputmode="decimal"></div>
         </div>
-        <p class="hint">静荷重は3Mの目安（テープ57cm²で1kgを支える）、動荷重は3Mの短時間の力の目安です。反りの戻り力は貼っている間ずっと掛かるので、既定は静荷重です。これらはテープ全体の平均の目安で、ここでは端の最大値と比べるので、安全側の判定になります。</p>
+        <p class="hint">静荷重は3Mの目安（テープ57cm²で1kgを支える）、動荷重は3Mの短時間の力の目安です。反りの戻り力は貼っている間ずっと掛かるので、既定は静荷重です。これらはテープ全体の平均の目安で、ここでは端の最大値と比べるので、安全側の判定になります。許容応力を超えても、剥離の力が剥離強さ÷安全率に達しないうちは「△ 試作で確かめる」と出します。</p>
       </div>
     </div>
 
@@ -334,8 +336,8 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       </div>
       <div class="two">
         <div class="box"><h2>貼れる反りの範囲</h2><div class="figure" id="region"></div>
-          <div class="legend"><span style="--c:var(--ok)">両端が開く向き</span><span class="dash" style="--c:var(--s1)">同じ向き</span><span style="--c:var(--ng)">入れた反り</span></div>
-          <p class="hint">塗った範囲の中なら貼れます。2枚の反りは合計で効くので、片方を厳しくすれば、もう片方を緩められます。</p></div>
+          <div class="legend"><span style="--c:var(--ok)">○ 貼れる</span><span style="--c:var(--warn)">△ 試作で確かめる</span><span class="dash" style="--c:var(--s1)">同じ向き</span><span style="--c:var(--ng)">入れた反り</span></div>
+          <p class="hint">緑の範囲なら貼れます。注意の色の範囲は、公開データでは剥がれるかを決められないので、試作で確かめてください。2枚の反りは合計で効くので、片方を厳しくすれば、もう片方を緩められます。</p></div>
         <div class="box"><h2>テープの伸びの分布</h2><div class="figure" id="dist"></div>
           <div class="legend"><span style="--c:var(--s1)">伸び（+が引張）</span><span class="dash" style="--c:var(--ng)">許容応力の伸び</span><span class="dash" id="epsLegend" style="--c:var(--warn)" hidden>許容ひずみの伸び</span></div>
           <p class="hint" id="distNote"></p></div>
@@ -385,17 +387,26 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       <p>伸びは端で最大で、端から約 π/(4β) の内側で 0 になり、その先では少し押されます。引張の部分の面積にばね定数を掛けたものが、端を引き剥がそうとする力の合計 F です。</p>
 
       <h3>5. 判定</h3>
+      <p>反りの戻り力のように、端を長い時間引き剥がし続ける力での剥がれの基準は、3M の公開データにはありません。そこで、安全側の目安（静荷重）と剥がれ側の目安（剥離強さ）を両端に置き、3 段階で判定します。</p>
+      <table class="ex-t">
+        <tr><th>○ 貼れます</th><td>端の応力が許容応力以下（許容ひずみを入れたときはそれも満たす）で、下の 2 つに当たらない</td></tr>
+        <tr><th>△ 試作で確かめる</th><td>応力かひずみが許容を超えるが、剥離の力・剥離エネルギー・隙間は満たす。公開データではこの間を決められないので、実物を貼って確かめます</td></tr>
+        <tr><th>✕ 剥がれるおそれ</th><td>剥離の力か剥離エネルギーが許容を超える。剥離試験は数十秒で剥がしきる速い試験なので、長く掛かる戻り力ではこれより手前で剥がれることがあります</td></tr>
+        <tr><th>✕ 隙間が閉じない</th><td>圧着で隙間が閉じず、平らに貼れない（剥離より先に見ます）</td></tr>
+      </table>
+      <p>それぞれの値は次の式で出します。</p>
       <table class="ex-t">
         <tr><th>端の応力</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>端</sub></span> ≤ 許容応力（入力の値。既定は 3M の静荷重の目安 1.7 kPa。いま使っている値は 8. の表）</td></tr>
         <tr><th>端のひずみ</th><td><span class="eqi">ε = u<sub>端</sub> / h</span> ≤ 許容ひずみ（入れたときだけ）</td></tr>
+        <tr><th>剥離の力</th><td><span class="eqi">q = (E<sub>t</sub> / h)·∫u⁺dx</span> ≤ <span class="eqi">P / 安全率</span>。∫u⁺dx は端から伸びが 0 になる所までの伸びの積分（4. の色の面積）で、q は端を引き剥がす力の合計 F をテープ幅 b で割った値です（剥離試験の、幅あたりの力と同じもの）。P は 180°剥離強さ</td></tr>
         <tr><th>剥離エネルギー</th><td><span class="eqi">G = ½ (E<sub>t</sub> / h)·u<sub>端</sub>²</span> ≤ <span class="eqi">2P / 安全率</span>（P は 180°剥離強さ。180°剥離では剥がした長さの2倍だけ引くので、剥がれに要るエネルギーは G<sub>c</sub> = 2P）</td></tr>
         <tr><th>隙間</th><td><span class="eqi">δ<sub>A</sub> + δ<sub>B</sub> ≤ p·b·(L/2)⁴ / 8 × (1/EI<sub>A</sub> + 1/EI<sub>B</sub>) + p·h / E<sub>t</sub></span>。前の項は、中央が当たって両端が開く形を片持ち梁とみなした板のたわみ、後ろの項はテープが押されて縮む量です（片端だけ反る形は L/2 を a にします）</td></tr>
       </table>
 
-      <h3>6. 反りの合計の上限 S</h3>
-      <p>応力・ひずみ・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例します。それぞれが許容値にちょうど達する反りの合計を出し、いちばん小さいものが上限 S です。片方の反りが 0 ならもう片方は S まで、等分するなら各 S/2 までです。</p>
+      <h3>6. 反りの合計の上限 S と S<sub>剥</sub></h3>
+      <p>応力・ひずみ・剥離の力・隙間は δ<sub>A</sub> + δ<sub>B</sub> に比例し、剥離エネルギーは2乗に比例します。それぞれが許容値にちょうど達する反りの合計を出します。剥離の力・剥離エネルギー・隙間のうちいちばん小さいものが剥がれの上限 S<sub>剥</sub>、全部のうちいちばん小さいものが安全の上限 S です。反りの合計が S までなら ○、S<sub>剥</sub> までなら △ です。片方の反りが 0 ならもう片方は S まで、等分するなら各 S/2 までです。</p>
       <p>式は反りが浅いことを前提にしています。反りの合計の範囲の目安を R = L/100（片端の形は a/50）とし、上限や圧着で閉じられる隙間が R を超えたときは、数字の代わりに「R mm 超（式の範囲外）」と出します。これは「浅い反りの範囲では、その判定では制限がない」という意味で、R を超えた反りが貼れるという意味ではありません。</p>
-      <div class="eq">S = min( 応力の上限, ひずみの上限, 剥離エネルギーの上限, 隙間の上限 )</div>
+      <div class="eq">S<sub>剥</sub> = min( 剥離の力の上限, 剥離エネルギーの上限, 隙間の上限 )<br>S = min( 応力の上限, ひずみの上限, S<sub>剥</sub> )</div>
 
       <h3>7. 片端ボルト＋反対の端に横向き</h3>
       <p>左端の穴に通したボルトで2枚をまとめて留め、反対の端の近くに、幅 b のテープを板の幅の向きに長さ ℓ だけ貼る形です。反りの方向に見ると、テープは幅 b の短い帯になります。ボルトから端までの長さを L、反りδは長さLに対する量とし、ボルトの所で接線が平らになる片持ちの形（端の隙間は 4δ）とみなします。</p>
@@ -407,7 +418,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       </table>
       <p>板を平らにしておくモーメント <span class="eqi">M = κ / (1/EI<sub>A</sub> + 1/EI<sub>B</sub>)</span> は L によらず一定で、これをテープの帯が受けます。ボルトの所が固定で、テープの帯が板より十分回りにくく（板を平らに留めておける）、帯の中で板が曲がらない（βb が小さい）ときは、縁の応力は梁の曲げと同じ形になります。ピンではボルトの所でモーメントが 0 になるので、この目安より大きくなります。</p>
       <div class="eq">σ<sub>縁</sub> ≈ 6M / (ℓ·b²)</div>
-      <p>このため、テープ幅 b を広げると縁の応力はおよそ b の2乗に反比例して下がり、L を長くしても下がりません。判定には、上の式を解いた帯の中の最大の伸び u<sub>端</sub> を使い、応力・ひずみ・剥離エネルギーの式は 5. と同じです。逆の向きに反った場合は、反対の縁（押されていた縁）が引っ張られる値を参考に出します。隙間（固定のとき）は、テープの所だけに p·ℓ を掛けた片持ち梁のたわみとテープの縮みで、帯の両方の縁の元の隙間が閉じるかを見ます。</p>
+      <p>このため、テープ幅 b を広げると縁の応力はおよそ b の2乗に反比例して下がり、L を長くしても下がりません。判定には、上の式を解いた帯の中の最大の伸び u<sub>端</sub> を使い、応力・ひずみ・剥離の力・剥離エネルギーの式は 5. と同じです（剥離の力は、帯の中の引張の合計を横に貼る長さ ℓ で割ります）。逆の向きに反った場合は、反対の縁（押されていた縁）が引っ張られる値を参考に出します。隙間（固定のとき）は、テープの所だけに p·ℓ を掛けた片持ち梁のたわみとテープの縮みで、帯の両方の縁の元の隙間が閉じるかを見ます。</p>
 
       <h3>8. 今の入力での計算</h3>
       <p class="hint">「計算」タブの入力をそのまま使っています。</p>

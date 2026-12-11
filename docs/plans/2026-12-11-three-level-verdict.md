@@ -1,6 +1,6 @@
 # 判定を 3 段階にする 実装計画
 
-状態：進行中
+状態：完了
 
 - 仕様：SPEC.md（追加：判定を 3 段階にする（v1.7））
 - 目的：静荷重の目安（安全側）と剥離強さ（剥がれ側）を両端に置き、総合判定を ○ 貼れます／△ 試作で確かめる／✕ 剥がれるおそれ（✕ 隙間が閉じない）の 3 段階にする
@@ -54,6 +54,6 @@
 - [x] README・README.en の更新、`sw.js` の VERSION → コミット
 
 ## 最後の確認
-- [ ] `node tools/make-en.js`・`node tests/test.js`・`python scripts/check-leaks.py .`
-- [ ] check-web（375・1280 px × ライト・ダーク）とスクリーンショット（`tools/screenshots.py`）
-- [ ] qc-workbench-new-tool の `references/verify.md`
+- [x] `node tools/make-en.js`・`node tests/test.js`・`python scripts/check-leaks.py .`
+- [x] check-web（375・1280 px × ライト・ダーク）とスクリーンショット（`tools/screenshots.py`）
+- [x] qc-workbench-new-tool の `references/verify.md`

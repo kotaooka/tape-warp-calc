@@ -233,6 +233,8 @@
 
     const peelSub = inp.sub === 'paint' ? tape.peel.paint[cond] : inp.sub === 'pvc' ? tape.peel.pvc[cond] : Math.min(tape.peel.paint[cond], tape.peel.pvc[cond]);
     const Gc = 2 * peelSub / 10;
+    const peelAllow = peelSub / 10 / sf;
+    const peelUnit = ks * unit.tensionInt;
     const sigAllow = sigKPa / 1000;
     const epsAllow = epsIn === null ? null : epsIn / 100;
 
@@ -274,14 +276,16 @@
     const limits = {
       sigma: one.sigma > 0 ? sigAllow / one.sigma : Infinity,
       eps: epsAllow === null ? null : one.eps > 0 ? epsAllow / one.eps : Infinity,
+      peel: peelUnit > 0 ? peelAllow / peelUnit : Infinity,
       G: one.G > 0 ? Math.sqrt((Gc / sf) / one.G) : Infinity,
       gap: closure
     };
     const S = Math.min(...Object.values(limits).filter(v => v !== null));
-    const S0 = Math.min(...['sigma', 'eps', 'G'].map(k => limits[k]).filter(v => v !== null));
+    const S0 = Math.min(...['sigma', 'eps', 'peel', 'G'].map(k => limits[k]).filter(v => v !== null));
+    const Speel = Math.min(...['peel', 'G', 'gap'].map(k => limits[k]).filter(v => v !== null));
     const range = shape === 'end' ? Math.min(a, L) / 50 : L / 100;
     const isOut = v => v === null ? null : v > range * (1 + 1e-12);
-    const out = { sigma: isOut(limits.sigma), eps: isOut(limits.eps), G: isOut(limits.G), gap: isOut(limits.gap), S: isOut(S) };
+    const out = { sigma: isOut(limits.sigma), eps: isOut(limits.eps), peel: isOut(limits.peel), G: isOut(limits.G), gap: isOut(limits.gap), S: isOut(S), Speel: isOut(Speel) };
 
     const dsum = A.d + B.d, ddiff = Math.abs(A.d - B.d);
     const r = resp(dsum);
@@ -289,10 +293,12 @@
     const checks = {
       sigma: judge(r.sigma, sigAllow),
       eps: judge(r.eps, epsAllow),
+      peel: judge(peelUnit * dsum, peelAllow),
       G: judge(r.G, Gc / sf),
       gap: noGap ? { value: dsum, allow: null, ratio: null, ok: null } : judge(dsum, closure)
     };
-    const ok = Object.values(checks).every(c => c.ok !== false);
+    const level = checks.gap.ok === false ? 'gap' : checks.peel.ok === false || checks.G.ok === false ? 'peel' : checks.sigma.ok === false || checks.eps.ok === false ? 'try' : 'ok';
+    const ok = level === 'ok';
     const sr = resp(ddiff);
     const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf * (1 + 1e-12) && (noGap || ddiff <= closure * (1 + 1e-12)) };
 
@@ -310,7 +316,7 @@
       tape, h, ks, k, EIA, EIB, beta: unit.beta, betaL: unit.beta * L,
       mount, support, ell, e: eOff, x1, x2, noGap, gapEdge, uAt: x => unit.u(x) * dsum, xMax: bolt ? unit.xMax : L / 2,
       M: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum / (1 / EIA + 1 / EIB),
-      peel: peelSub, Gc, sigAllow, epsAllow, sf,
+      peel: peelSub, Gc, sigAllow, epsAllow, sf, peelAllow, peelForce: peelUnit * dsum, Speel, level,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
       kappa: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum, arm, closurePlate, closureTape, Et,
       shape, a, shapeAt,
@@ -370,7 +376,7 @@
       rows.push({ key: 'PreqS', label: t('上限の反りを閉じるのに要る力'), formula: t('P_上限 = S_0 × 縁の元の隙間 ÷ 1 N あたり閉じられる量。S_0 は応力・ひずみ・剥離エネルギーで決まる上限のうち最小（R を超えるときは R）'), sub: per === null ? none : `${f(Math.min(r.S0, r.range))} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.PreqS, unit: 'N' });
     } else if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
     if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
-    const names = { sigma: '応力', eps: 'ひずみ', G: '剥離エネルギー', gap: '隙間' };
+    const names = { sigma: '応力', eps: 'ひずみ', peel: '剥離の力', G: '剥離エネルギー', gap: '隙間' };
     const parts = Object.keys(lim).filter(k => lim[k] !== null).map(k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`));
     rows.push({ out: r.out.S, key: 'S', label: t('反りの合計の上限'), formula: t('S = 各判定の上限のうち最小'), sub: t('{0}。式の範囲 R = {1} = {2}', parts.join(t('、')), r.shape === 'end' ? 'a/50' : 'L/100', f(r.range)), value: r.S, unit: 'mm' });
     return rows;

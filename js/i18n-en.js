@@ -176,6 +176,7 @@ window.I18N_EN = {
   "剛体": "rigid",
   "剛体として扱う": "Treated as rigid",
   "剛体（曲がらない）": "Rigid (does not bend)",
+  "剥離の力": "Peel force",
   "剥離の安全率": "Peel safety factor",
   "剥離の安全率（1以上）": "Peel safety factor (1 or more)",
   "剥離エネルギー": "Peel energy",

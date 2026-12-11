@@ -450,7 +450,7 @@
   });
 
   function renderView() { if (!res) return; drawSide(); drawRegion(); drawDist(); }
-  const subs = s => esc(s).replace(/_([A-Za-z端]+)/g, '<sub>$1</sub>');
+  const subs = s => esc(s).replace(/_([A-Za-z端剥]+)/g, '<sub>$1</sub>');
   function renderExplain() {
     const rows = W.explainRows(res);
     if (!rows.length) { $('live').innerHTML = `<p class="hint">${esc(t(res.error || '入力を確かめてください。'))}</p>`; return; }

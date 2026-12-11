@@ -366,6 +366,8 @@
       { key: 'eps', label: t('端のひずみ'), formula: t('ε = u_端 / h'), sub: t('{0} mm / {1} mm × 100（→ %）', f(uE), f(r.h)), value: uE / r.h * 100, unit: '%' },
       ...(r.epsAllow === null ? [] : [{ key: 'epsAllow', label: t('許容ひずみ（入力の値）'), formula: t('ε ≤ 許容ひずみ'), sub: `${f(r.epsAllow * 100)} %`, value: r.epsAllow * 100, unit: '%' }]),
       { key: 'G', label: t('剥離エネルギー'), formula: t('G = ½·(E_t / h)·u_端²'), sub: t('0.5 × ({0} / {1}) × {2}² × 1000（N/mm → J/m²）', f(r.Et), f(r.h), f(uE)), value: r.G * 1000, unit: 'J/m²' },
+      { key: 'peel', label: t('剥離の力（引張の合計 ÷ {0}）', bolt ? 'ℓ' : 'b'), formula: 'q = (E_t / h)·∫u⁺dx', sub: t('({0} / {1}) × {2} mm²（∫u⁺dx は引張の部分の伸びの積分）', f(r.Et), f(r.h), f(r.tensionInt)), value: r.peelForce, unit: 'N/mm' },
+      { key: 'peelAllow', label: t('許容の剥離の力'), formula: t('P / 安全率'), sub: t('{0} N/cm ÷ 10（→ N/mm）÷ {1}', f(r.peel), f(r.sf)), value: r.peelAllow, unit: 'N/mm' },
       { key: 'Gallow', label: t('許容の剥離エネルギー'), formula: t('G_c / 安全率 = 2P / 安全率'), sub: t('2 × {0} N/cm ÷ 10（→ N/mm）÷ {1} × 1000（→ J/m²）', f(r.peel), f(r.sf)), value: r.Gc / r.sf * 1000, unit: 'J/m²' }
     ];
     if (r.press === 'point' && !r.noGap) {
@@ -377,8 +379,10 @@
     } else if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
     if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
     const names = { sigma: '応力', eps: 'ひずみ', peel: '剥離の力', G: '剥離エネルギー', gap: '隙間' };
-    const parts = Object.keys(lim).filter(k => lim[k] !== null).map(k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`));
-    rows.push({ out: r.out.S, key: 'S', label: t('反りの合計の上限'), formula: t('S = 各判定の上限のうち最小'), sub: t('{0}。式の範囲 R = {1} = {2}', parts.join(t('、')), r.shape === 'end' ? 'a/50' : 'L/100', f(r.range)), value: r.S, unit: 'mm' });
+    const part = k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`);
+    const parts = Object.keys(lim).filter(k => lim[k] !== null).map(part);
+    rows.push({ out: r.out.Speel, key: 'Speel', label: t('剥がれの上限（反りの合計。これを超えると ✕）'), formula: t('S_剥 = 剥離の力・剥離エネルギー・隙間の上限のうち最小'), sub: t('{0}。式の範囲 R = {1}', ['peel', 'G', 'gap'].filter(k => lim[k] !== null).map(part).join(t('、')), f(r.range)), value: r.Speel, unit: 'mm' });
+    rows.push({ out: r.out.S, key: 'S', label: t('安全の上限（反りの合計。これまでなら ○）'), formula: t('S = 各判定の上限のうち最小'), sub: t('{0}。式の範囲 R = {1} = {2}', parts.join(t('、')), r.shape === 'end' ? 'a/50' : 'L/100', f(r.range)), value: r.S, unit: 'mm' });
     return rows;
   }
 

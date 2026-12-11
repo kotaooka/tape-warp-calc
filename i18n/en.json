@@ -285,7 +285,6 @@
   "応力": "Stress",
   "ひずみ": "Strain",
   "{0} {1} 超（範囲外）": "{0} over {1} (out of range)",
-  "反りの合計の上限": "Limit on total warp",
   "S = 各判定の上限のうち最小": "S = smallest limit of the checks",
   "{0}。式の範囲 R = {1} = {2}": "{0}. Model range R = {1} = {2}",
   "<span class=\"eqi\">σ = (E<sub>t</sub> / h)·u<sub>端</sub></span> ≤ 許容応力（入力の値。既定は 3M の静荷重の目安 1.7 kPa。いま使っている値は 8. の表）": "<span class=\"eqi\">σ = (E<sub>t</sub> / h)·u<sub>end</sub></span> ≤ allowable stress (input value; the default is 3M's static load guideline of 1.7 kPa; the value in use is in the table in section 8)",
@@ -410,5 +409,14 @@
   "許容 {0} N/mm（剥離強さ {1} N/cm ÷ 10 ÷ 安全率 {2}）。片端の引張の合計 {3} N（端から {4} mm の範囲）": "Allowable {0} N/mm (peel strength {1} N/cm ÷ 10 ÷ safety factor {2}). Total tension at one edge {3} N (within {4} mm of the edge)",
   "総合判定": "Overall result",
   "安全の上限 S（反りの合計）": "Safe limit S (total warp)",
-  "剥がれの上限 S_剥（反りの合計）": "Peel limit S_peel (total warp)"
+  "剥がれの上限 S_剥（反りの合計）": "Peel limit S_peel (total warp)",
+  "剥離の力（引張の合計 ÷ {0}）": "Peel force (total tension ÷ {0})",
+  "({0} / {1}) × {2} mm²（∫u⁺dx は引張の部分の伸びの積分）": "({0} / {1}) × {2} mm² (∫u⁺dx is the integral of elongation over the tension zone)",
+  "許容の剥離の力": "Allowable peel force",
+  "P / 安全率": "P / safety factor",
+  "{0} N/cm ÷ 10（→ N/mm）÷ {1}": "{0} N/cm ÷ 10 (→ N/mm) ÷ {1}",
+  "剥がれの上限（反りの合計。これを超えると ✕）": "Peel limit (total warp; above this, ✕)",
+  "S_剥 = 剥離の力・剥離エネルギー・隙間の上限のうち最小": "S_peel = smallest of the peel force, peel energy, and gap limits",
+  "{0}。式の範囲 R = {1}": "{0}. Model range R = {1}",
+  "安全の上限（反りの合計。これまでなら ○）": "Safe limit (total warp; up to this, ○)"
 }

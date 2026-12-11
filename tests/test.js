@@ -595,6 +595,14 @@ for (const c of EXP.bolt) {
   check('平板で挟む例も △', W.analyze({ ...base, press: 'platen' }).level, 'try');
   check('動荷重なら例は ○', W.analyze({ ...base, allow: 'dynamic' }).level, 'ok');
 }
+{
+  const r = W.analyze(base1), ex = W.explainRows(r), row = k => ex.find(x => x.key === k);
+  rel('解説：剥離の力の行 = (E_t/h)·∫u⁺dx（scipy）', row('peel').value, 1.0 / 0.8 * EXP.two[0].tint, 1e-4);
+  check('解説：許容の剥離の力の行 = 7.5 ÷ 10 ÷ 2', row('peelAllow').value, 0.375, 1e-12);
+  check('解説：剥がれの上限の行は S_剥', row('Speel').value, r.Speel, 1e-12);
+  check('解説：例（静荷重）の剥がれの上限は式の範囲外の印', !!W.explainRows(W.analyze(base)).find(x => x.key === 'Speel').out, true);
+  truthy('解説：剥がれの上限の行は安全の上限の行の前', ex.findIndex(x => x.key === 'Speel') === ex.findIndex(x => x.key === 'S') - 1);
+}
 for (const c of EXP.bolt.filter(x => x.support === 'pin')) check(`${c.name}：ピンも 3 段階が出る`, ['ok', 'try', 'peel'].includes(W.analyze(boltInput(c)).level), true);
 
 if (fails.length) {

@@ -49,9 +49,9 @@
 
 対応する完了の条件：v1.7 の表の 7 行
 
-- [ ] 解説の「5. 判定」「6. 上限」を書き直し、「今の入力での計算」に剥離の力・S_剥 の行を足す（テスト：行の値が結果と同じ）
-- [ ] `i18n/en.json` に訳 → `node tools/make-en.js`・`node tools/check-en.js`
-- [ ] README・README.en の更新、`sw.js` の VERSION → コミット
+- [x] 解説の「5. 判定」「6. 上限」を書き直し、「今の入力での計算」に剥離の力・S_剥 の行を足す（テスト：行の値が結果と同じ）
+- [x] `i18n/en.json` に訳 → `node tools/make-en.js`・`node tools/check-en.js`
+- [x] README・README.en の更新、`sw.js` の VERSION → コミット
 
 ## 最後の確認
 - [ ] `node tools/make-en.js`・`node tests/test.js`・`python scripts/check-leaks.py .`

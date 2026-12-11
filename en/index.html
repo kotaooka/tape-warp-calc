@@ -311,7 +311,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
           <div class="field"><label for="epsAllow">Allowable strain [%] (optional)</label><input type="text" id="epsAllow" inputmode="decimal" placeholder="e.g. 50"></div>
           <div class="field"><label for="sf">Peel safety factor</label><input type="text" id="sf" inputmode="decimal"></div>
         </div>
-        <p class="hint">Static load is 3M's guideline (57 cm² of tape holds 1 kg), and dynamic load is 3M's guideline for short-term forces. The springback force acts for as long as the parts stay bonded, so the default is static load. These are averages over the whole tape, and here they are compared with the maximum at the edge, so the check is on the safe side. If the stress exceeds the allowable value but the peel force stays below peel strength ÷ safety factor, the result is "△ Verify with a trial".</p>
+        <p class="hint">Static load is 3M's guideline (57 cm² of tape holds 1 kg), and dynamic load is 3M's guideline for short-term forces. The springback force acts for as long as the parts stay bonded, so the default is static load. These are averages over the whole tape, and here they are compared with the maximum at the edge, so the check is on the safe side. If the stress exceeds the allowable value but the peel force and peel energy stay within their allowable values and the gap closes, the result is "△ Verify with a trial".</p>
       </div>
     </div>
 
@@ -388,7 +388,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       <p>Elongation is largest at the edge, reaches 0 about π/(4β) in from the edge, and is slightly compressed beyond that. The area of the tension part times the spring constant is the total force F trying to peel the edge.</p>
 
       <h3>5. Checks</h3>
-      <p>3M's published data has no criterion for peeling under a force that keeps pulling the edge apart for a long time, such as warp springback. The tool therefore uses a safe-side guideline (static load) and a peel-side guideline (peel strength) as the two bounds, and gives one of three results.</p>
+      <p>3M's published data has no criterion for peeling under a force that keeps pulling the edge apart for a long time, such as warp springback. The tool therefore uses a safe-side guideline (static load) and a peel-side guideline (peel adhesion) as the two bounds, and gives one of three results.</p>
       <table class="ex-t">
         <tr><th>○ Bondable</th><td>The edge stress is within the allowable stress (and within the allowable strain, if entered), and neither of the two results below applies</td></tr>
         <tr><th>△ Verify with a trial</th><td>The stress or strain exceeds its allowable value, but the peel force, peel energy, and gap checks pass. The published data cannot decide this range, so bond real parts and check</td></tr>
@@ -399,7 +399,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
       <table class="ex-t">
         <tr><th>Edge stress</th><td><span class="eqi">σ = (E<sub>t</sub> / h)·u<sub>end</sub></span> ≤ allowable stress (input value; the default is 3M's static load guideline of 1.7 kPa; the value in use is in the table in section 8)</td></tr>
         <tr><th>Edge strain</th><td><span class="eqi">ε = u<sub>end</sub> / h</span> ≤ allowable strain (only when entered)</td></tr>
-        <tr><th>Peel force</th><td><span class="eqi">q = (E<sub>t</sub> / h)·∫u⁺dx</span> ≤ <span class="eqi">P / safety factor</span>. ∫u⁺dx is the integral of the elongation from the edge to where it reaches 0 (the shaded area in section 4), and q is the total edge tension F divided by the tape width b (the same quantity as the force per width in a peel test). P is the 180° peel strength</td></tr>
+        <tr><th>Peel force</th><td><span class="eqi">q = (E<sub>t</sub> / h)·∫u⁺dx</span> ≤ <span class="eqi">P / safety factor</span>. ∫u⁺dx is the integral of the elongation from the edge to where it reaches 0 (the shaded area in section 4), and q is the total edge tension F divided by the tape width b (the same quantity as the force per width in a peel test). P is the 180° peel adhesion</td></tr>
         <tr><th>Peel energy</th><td><span class="eqi">G = ½ (E<sub>t</sub> / h)·u<sub>end</sub>²</span> ≤ <span class="eqi">2P / safety factor</span> (P is the 180° peel adhesion. A 180° peel pulls twice the peeled length, so the energy needed to peel is G<sub>c</sub> = 2P)</td></tr>
         <tr><th>Gap</th><td><span class="eqi">δ<sub>A</sub> + δ<sub>B</sub> ≤ p·b·(L/2)⁴ / 8 × (1/EI<sub>A</sub> + 1/EI<sub>B</sub>) + p·h / E<sub>t</sub></span>. The first term is the plate deflection, treating the shape that touches at the center and opens at both ends as cantilevers; the second term is the compression of the tape (for the one-end curl, L/2 becomes a)</td></tr>
       </table>

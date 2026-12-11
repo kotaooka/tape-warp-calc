@@ -157,6 +157,12 @@ footer a { color: inherit; }
 /* 支援リンク（DESIGN.md 4章）：本文の文字色を引き継ぎ、印刷では隠す */
 .support a { color: inherit; white-space: nowrap; }
 @media print { footer { display: none !important; } }
+@media (max-width: 760px) {
+  .btn, .seg button, nav.tabs button, input[type="text"], select { min-height: 44px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; }
+  .brand .home { display: inline-flex; align-items: center; min-height: 44px; }
+  .slider input[type="range"] { height: 44px; }
+}
 .verdict { min-height: 76px; display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 12px 20px; align-items: center; }
 .verdict .mark { font: 700 1.05rem var(--f-ui); border-radius: 6px; padding: 10px 14px; white-space: nowrap; background: var(--bg); color: var(--muted); }
 .verdict .mark.ng { background: var(--ng-weak); color: var(--ng); }

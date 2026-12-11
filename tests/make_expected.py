@@ -189,6 +189,27 @@ def bolt_beams(EIA, EIB, k, L, x1, x2, xj, kA, kB, support):
     return u
 
 
+def tint_from_end(uvec, x_end, x_far, n=20001):
+    """端 x_end から内側へ、伸び u が最初に 0 以下になる所までの u の積分（端の引張の合計 ÷ k_s）。
+    0 にならなければ x_far まで。細かい格子の台形則で、0 の所は前後の点の直線で補う。"""
+    xs = np.linspace(x_end, x_far, n)
+    u = np.asarray(uvec(xs), dtype=float)
+    neg = np.nonzero(u <= 0)[0]
+    if neg.size:
+        i = neg[0]
+        z = xs[i - 1] + (xs[i] - xs[i - 1]) * u[i - 1] / (u[i - 1] - u[i])
+        xs = np.append(xs[:i], z); u = np.append(u[:i], 0.0)
+    return float(abs(np.trapezoid(u, xs)))
+
+
+def tint_positive(uvec, x1, x2, n=20001):
+    """x1〜x2 の u の正の部分の積分（ボルトの形のテープの帯）。"""
+    xs = np.linspace(x1, x2, n)
+    u = np.asarray(uvec(xs), dtype=float)
+    up = np.maximum(u, 0.0)
+    return float(np.trapezoid(up, xs))
+
+
 def point_cantilever(L, xc, xs):
     """x = 0 で固定（w = w' = 0）、x = L が自由端（M = V = 0）の片持ち梁（EI = 1）の x = xc に下向きの力 1 を掛けたときのたわみ。
     [0, xc] と [xc, L] を s ∈ [0, 1] に写した 2 本を 8 つの状態 [w, w', w'', w'''] で並べ、solve_bvp で解く。
@@ -259,20 +280,21 @@ def main():
         x2 = L - c["e"]; x1 = x2 - c["b"]
         u = bolt_beams(c["EIA"], c["EIB"], k, L, x1, x2, xj, kA, kB, c["support"])
         xs = sorted(set(np.linspace(x1, x2, 9).tolist() + np.linspace(0, x1, 5).tolist() + ([L] if c["e"] > 0 else [])))
-        out["bolt"].append({**c, "EIB": None if not np.isfinite(c["EIB"]) else c["EIB"], "dA": 0.3, "dB": 0.2, "k": k, "x1": x1, "x2": x2, "x": xs, "u": u(xs).tolist()})
+        out["bolt"].append({**c, "EIB": None if not np.isfinite(c["EIB"]) else c["EIB"], "dA": 0.3, "dB": 0.2, "k": k, "x1": x1, "x2": x2, "x": xs, "u": u(xs).tolist(), "tint": tint_positive(u, x1, x2)})
     for c in CURL:
         kA, kB = 2 * 0.3 / c["a"] ** 2, 2 * 0.2 / c["a"] ** 2
         u = curl_beams(c["EIA"], c["EIB"], c["k"], c["L"], c["a"], kA, kB)
         xs = np.linspace(-c["L"] / 2, c["L"] / 2, 9)
         comp = 1 / c["EIA"] + (0 if not np.isfinite(c["EIB"]) else 1 / c["EIB"])
         beta = (c["k"] * comp / 4) ** 0.25
-        out["curl"].append({**c, "EIB": None if not np.isfinite(c["EIB"]) else c["EIB"], "kappa": kA + kB, "betaL": beta * c["L"], "betaA": beta * c["a"], "x": xs.tolist(), "u": u(xs).tolist()})
+        out["curl"].append({**c, "EIB": None if not np.isfinite(c["EIB"]) else c["EIB"], "kappa": kA + kB, "betaL": beta * c["L"], "betaA": beta * c["a"], "x": xs.tolist(), "u": u(xs).tolist(), "tint": tint_from_end(u, c["L"] / 2, -c["L"] / 2)})
     for c in CASES:
         sol = two_beams(c["EIA"], c["EIB"], c["k"], c["L"], c["kA"], c["kB"])
         xs = np.linspace(0, c["L"] / 2, 6)
         u = sol.sol(xs)[0] - sol.sol(xs)[4]
         beta = (c["k"] * (1 / c["EIA"] + 1 / c["EIB"]) / 4) ** 0.25
-        out["two"].append({**c, "betaL": beta * c["L"], "x": xs.tolist(), "u": u.tolist()})
+        uu = lambda z: sol.sol(z)[0] - sol.sol(z)[4]
+        out["two"].append({**c, "betaL": beta * c["L"], "x": xs.tolist(), "u": u.tolist(), "tint": tint_from_end(uu, c["L"] / 2, 0.0)})
     for c in CASES[:2]:
         sol = one_beam(c["EIA"], c["k"], c["L"], c["kA"] + c["kB"])
         xs = np.linspace(0, c["L"] / 2, 6)

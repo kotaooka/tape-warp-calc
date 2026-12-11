@@ -508,7 +508,7 @@ for (const c of EXP.bolt) {
     rel(`${c.name}：要る力で押すと隙間の比がちょうど 1`, at.checks.gap.ratio, 1, 1e-9);
     check(`${c.name}：要る力で押すと隙間は ○`, at.checks.gap.ok, true);
     check(`${c.name}：要る力より 1% 弱いと隙間は ✕`, W.analyze(pushInput(c, r.Preq * 0.99)).checks.gap.ok, false);
-    const S0 = Math.min(...['sigma', 'eps', 'G'].map(k => r.limits[k]).filter(v => v !== null));
+    const S0 = Math.min(...['sigma', 'eps', 'peel', 'G'].map(k => r.limits[k]).filter(v => v !== null));
     rel(`${c.name}：上限を閉じるのに要る力で押すと、隙間の上限は応力・ひずみ・剥離の上限（R まで）と同じ`, W.analyze(pushInput(c, r.PreqS)).limits.gap, Math.min(S0, r.range), 1e-9);
     const ex = W.explainRows(r);
     rel(`${c.name}：解説の要る力の行は結果の値`, ex.find(x => x.key === 'Preq').value, c.Preq, 1e-6);
@@ -544,6 +544,71 @@ for (const c of EXP.bolt) {
   check('1 点で押すときは圧着圧力が空でもよい', !W.analyze({ ...pushInput(c, 1), p: '' }).error, true);
   const ex = W.explainRows(W.analyze(pushInput(c, 1)));
   truthy('解説：1 点で押すときの隙間の行と要る力の行がある', ex.some(x => x.key === 'closure') && ex.some(x => x.key === 'Preq'));
+}
+
+// 判定の 3 段階（v1.7）。剥離の力 q = (E_t/h)·∫u⁺dx を 180° 剥離強さ ÷ 10 ÷ 安全率と比べる。
+// ∫u⁺dx の期待値は tests/make_expected.py の tint（scipy の解を細かい格子で積分した値）
+for (const c of EXP.two) {
+  const r = W.springback({ EIA: c.EIA, EIB: c.EIB, k: c.k, L: c.L, kappa0: c.kA + c.kB });
+  rel(`${c.name} 端の伸びの積分 = scipy`, r.tensionInt, c.tint, 1e-4);
+}
+for (const c of EXP.curl) {
+  const r = W.springbackCurl({ EIA: c.EIA, EIB: c.EIB === null ? Infinity : c.EIB, k: c.k, L: c.L, a: c.a, kappa: c.kappa });
+  rel(`${c.name} 反った端の伸びの積分 = scipy`, r.tensionInt, c.tint, 1e-4);
+}
+for (const c of EXP.bolt) {
+  const r = W.analyze(boltInput(c));
+  rel(`${c.name} 帯の伸びの正の部分の積分 = scipy`, r.tensionInt, c.tint, 1e-4);
+  rel(`${c.name} 剥離の力 = (E_t/h)·∫u⁺dx（scipy）`, r.peelForce, c.Et / c.h * c.tint, 1e-4);
+  rel(`${c.name} 剥離の力 = 引張の合計 ÷ ℓ`, r.peelForce, r.force / c.ell, 1e-12);
+}
+{
+  const c = EXP.two[0];
+  const r = W.analyze(base1);
+  rel('例（E_t = 1）の剥離の力 = (E_t/h)·∫u⁺dx（scipy）', r.peelForce, 1.0 / 0.8 * c.tint, 1e-4);
+  rel('剥離の力 = 引張の合計 ÷ b', r.peelForce, r.force / 12, 1e-12);
+  check('許容の剥離の力 = 7.5 N/cm ÷ 10 ÷ 安全率 2', r.peelAllow, 0.375, 1e-12);
+  check('剥離の力の上限（比例）', r.limits.peel, 0.5 * 0.375 / r.peelForce, 1e-9);
+  check('剥がれの上限 S_剥 = min(剥離の力, 剥離エネルギー, 隙間)', r.Speel, Math.min(r.limits.peel, r.limits.G, r.limits.gap), 1e-12);
+  check('安全の上限 S = min(応力, S_剥)', r.S, Math.min(r.limits.sigma, r.Speel), 1e-12);
+  check('剥離の力の判定は ○', r.checks.peel.ok, true);
+}
+{
+  const r = W.analyze(base);
+  check('例（静荷重）は △ 試作で確かめる', r.level, 'try');
+  check('例の安全の上限 S = 0.114 mm（応力で決まる）', +r.S.toFixed(3), 0.114);
+  check('例の S_剥 は式の範囲外', r.out.Speel, true);
+  check('△ のとき ok は false', r.ok, false);
+  const sfAt = k => r.peel / 10 / (r.peelForce * k);
+  check('剥離の力が許容の 1% 下なら △', W.analyze({ ...base, sf: sfAt(1.01) }).level, 'try');
+  truthy('境目の安全率は 1 以上（入力として正しい）', sfAt(0.99) >= 1);
+  check('剥離の力が許容の 1% 上なら ✕ 剥がれる', W.analyze({ ...base, sf: sfAt(0.99) }).level, 'peel');
+  const big = W.analyze({ ...base, sf: 30 });
+  check('安全率 30 では例の剥離の力が超え、S_剥 は式の範囲内', big.out.Speel, false);
+  check('剥離の力が超えると ✕ 剥がれる', big.level, 'peel');
+  check('剥離の力の判定は ✕', big.checks.peel.ok, false);
+  check('隙間が閉じないと ✕ 隙間が閉じない（剥離より先）', W.analyze({ ...base, p: 0.01, A: { ...base.A, d: 20 }, B: { ...base.B, d: 10 } }).level, 'gap');
+  check('隙間だけ閉じないときも ✕ 隙間が閉じない', W.analyze({ ...base, p: 0.01 }).level, 'gap');
+  const small = W.analyze({ ...base, A: { ...base.A, d: 0.03 }, B: { ...base.B, d: 0.02 } });
+  check('反りが小さければ ○ 貼れます', small.level, 'ok');
+  check('○ のとき ok は true', small.ok, true);
+  check('許容ひずみを超えると △', W.analyze({ ...base, allow: 'dynamic', epsAllow: 0.01 }).level, 'try');
+  check('平板で挟む例も △', W.analyze({ ...base, press: 'platen' }).level, 'try');
+  check('動荷重なら例は ○', W.analyze({ ...base, allow: 'dynamic' }).level, 'ok');
+}
+{
+  const r = W.analyze(base1), ex = W.explainRows(r), row = k => ex.find(x => x.key === k);
+  rel('解説：剥離の力の行 = (E_t/h)·∫u⁺dx（scipy）', row('peel').value, 1.0 / 0.8 * EXP.two[0].tint, 1e-4);
+  check('解説：許容の剥離の力の行 = 7.5 ÷ 10 ÷ 2', row('peelAllow').value, 0.375, 1e-12);
+  check('解説：剥がれの上限の行は S_剥', row('Speel').value, r.Speel, 1e-12);
+  check('解説：例（静荷重）の剥がれの上限は式の範囲外の印', !!W.explainRows(W.analyze(base)).find(x => x.key === 'Speel').out, true);
+  truthy('解説：剥がれの上限の行は安全の上限の行の前', ex.findIndex(x => x.key === 'Speel') === ex.findIndex(x => x.key === 'S') - 1);
+}
+for (const c of EXP.bolt.filter(x => x.support === 'pin')) {
+  const r = W.analyze(boltInput(c));
+  check(`${c.name}：ピンは隙間で ✕ にならない`, r.level !== 'gap', true);
+  check(`${c.name}：ピンの剥離の力の判定 = (E_t/h)·∫u⁺dx（scipy）と許容の比較`, r.checks.peel.ok, c.Et / c.h * c.tint <= r.peelAllow);
+  check(`${c.name}：ピンでも剥離の力が超えると ✕ 剥がれる`, W.analyze({ ...boltInput(c), sf: r.peel / 10 / (c.Et / c.h * c.tint) * 1.01 }).level, 'peel');
 }
 
 if (fails.length) {

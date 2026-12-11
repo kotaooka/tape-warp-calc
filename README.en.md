@@ -57,7 +57,7 @@ When a warped plate is pressed flat and bonded with double-sided tape, it tries 
 
 ### Outputs
 
-- Overall result in three levels: ○ Bondable (edge stress within the allowable stress) / △ Verify with a trial (stress exceeds it, but the peel force stays below peel strength ÷ safety factor) / ✕ May peel (peel force or peel energy exceeds its allowable value) or ✕ Gap does not close. The safe limit S and the peel limit S<sub>peel</sub> on the total warp (A + B), the limit for each plate when split equally, and the check that sets the limit. When a limit or the gap closable by pressing exceeds the model range (L/100 of total warp, or a/50 for the one-end curl), the tool shows "○ mm or more (outside model range)" instead of a number
+- Overall result in three levels: ○ Bondable (edge stress and strain within their allowable values) / △ Verify with a trial (stress or strain exceeds its allowable value, but the peel force and peel energy do not) / ✕ May peel (peel force or peel energy exceeds its allowable value) or ✕ Gap does not close. The safe limit S and the peel limit S<sub>peel</sub> on the total warp (A + B), the limit for each plate when split equally, and the check that sets the limit. When a limit or the gap closable by pressing exceeds the model range (L/100 of total warp, or a/50 for the one-end curl), the tool shows "○ mm or more (outside model range)" instead of a number
 - Table of checks: edge stress and edge strain (elongation; exceeding gives △), peel force (total edge tension divided by the tape width; the total in N is also shown), peel energy, and gap (exceeding gives ✕). For reference, the direction with a gap at the center (for a bow) and plates warped the same way
 - When pushing at the tape center in the bolt layout: whether the pushing force closes the gap, and for reference, the force needed to close the entered warp and the force needed to close the warp limit set by stress and peel (with the plate width, thickness, and distance from the bolt fixed: how much warp can be bonded, and how hard to push)
 - Side view: move through before bonding → pressing → release with the slider, the buttons, or playback. Warp and elongation are exaggerated, and tape over the allowable stress is shown in red. Switching to "3D" shows the plate and tape widths in 3D; drag to rotate, and use the wheel or pinch to zoom (the calculation is a 1D model that is uniform across the width, so it does not show warp across the width or twist)
@@ -107,7 +107,7 @@ Sources of the defaults:
 
 ## Verification
 
-The calculation is implemented without external libraries and has verification tests (1014 checks) that run on GitHub Actions on every push.
+The calculation is implemented without external libraries and has verification tests (1021 checks) that run on GitHub Actions on every push.
 
 - The TDS table values (thickness of 12 products, 180° peel adhesion under 10 conditions, and shear strength under 6 conditions, 204 values in total) are checked against values copied separately from the PDF
 - The elongation distribution between the two plates is checked against an independent Python solution (scipy `solve_bvp`) of the fourth-order differential equations of the two beams, written without this tool's code (4 combinations, βL = 1.9 to 14.6, 6 points each, plus 2 with a rigid part). The largest relative difference is 1.0×10⁻¹⁰

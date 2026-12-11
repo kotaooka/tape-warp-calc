@@ -400,7 +400,7 @@
   "2枚で等分するときは各 {0} mm": "Split equally: {0} mm each",
   "安全の上限（反りの合計 A + B）": "Safe limit (total warp A + B)",
   "剥がれの上限（反りの合計 A + B）": "Peel limit (total warp A + B)",
-  "端の応力は許容応力を超えますが、剥離の力は剥離強さ÷安全率に達しません。公開データではこの間で剥がれるかを決められないので、実物を貼り、使う温度に置いて確かめてください。": "The edge stress exceeds the allowable stress, but the peel force stays below peel strength ÷ safety factor. The published data cannot tell whether the tape peels in this range, so bond real parts and keep them at the service temperature to check.",
+  "端の応力かひずみは許容を超えますが、剥離の力と剥離エネルギーは許容に達しません。公開データではこの間で剥がれるかを決められないので、実物を貼り、使う温度に置いて確かめてください。": "The edge stress or strain exceeds its allowable value, but the peel force and peel energy do not. The published data cannot tell whether the tape peels in this range, so bond real parts and keep them at the service temperature to check.",
   "圧着で隙間が閉じないので、平らに貼れません。圧着の力を上げるか、反りを小さくしてください。": "Pressing does not close the gap, so the plates cannot be bonded flat. Increase the pressing force or reduce the warp.",
   "許容応力に動荷重（短時間の力の目安）を選んでいます。反りの戻り力は貼っている間ずっと掛かるので、○の判定は甘くなります。": "The allowable stress is set to dynamic load (a guideline for short-term forces). The springback force acts for as long as the parts stay bonded, so a ○ result is on the optimistic side.",
   "剥離の力（帯の引張の合計 ÷ ℓ）": "Peel force (total strip tension ÷ ℓ)",

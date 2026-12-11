@@ -167,7 +167,7 @@
     const edgeName = x => Math.abs(x - res.x2) < 1e-6 * res.L ? t('テープの外側の縁') : Math.abs(x - res.x1) < 1e-6 * res.L ? t('テープの内側の縁') : t('テープの帯の中（外側の縁から {0} mm）', sig(res.x2 - x, 2));
     if (res.endSlope > 0.04) msgs.push(`<div class="msg warn">! ${esc(bolt && res.shape !== 'end' ? t('端の浮き（4δ）が長さLの2%を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。') : res.shape === 'end' ? t('反りが反っている長さaの2%を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。') : t('反りが長さの1%を超えています。浅い円弧とみなす計算の誤差が大きくなるので、目安として見てください。'))}</div>`);
     if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push(`<div class="msg info">${esc(t('3Mは、金属やガラスのような曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。相手を剛体とみなすときの目安にしてください。'))}</div>`);
-    if (res.level === 'try') msgs.push(`<div class="msg warn">△ ${esc(t('端の応力は許容応力を超えますが、剥離の力は剥離強さ÷安全率に達しません。公開データではこの間で剥がれるかを決められないので、実物を貼り、使う温度に置いて確かめてください。'))}</div>`);
+    if (res.level === 'try') msgs.push(`<div class="msg warn">△ ${esc(t('端の応力かひずみは許容を超えますが、剥離の力と剥離エネルギーは許容に達しません。公開データではこの間で剥がれるかを決められないので、実物を貼り、使う温度に置いて確かめてください。'))}</div>`);
     if (res.level === 'gap') msgs.push(`<div class="msg err">✕ ${esc(t('圧着で隙間が閉じないので、平らに貼れません。圧着の力を上げるか、反りを小さくしてください。'))}</div>`);
     if (st.allow === 'dynamic') msgs.push(`<div class="msg warn">! ${esc(t('許容応力に動荷重（短時間の力の目安）を選んでいます。反りの戻り力は貼っている間ずっと掛かるので、○の判定は甘くなります。'))}</div>`);
     if (!bolt && res.betaL < SOFT) msgs.push(`<div class="msg info">${esc(t('テープが板に比べて柔らかく、離したあと板は元の反りの近くまで戻り、テープは全体が伸び縮みします（βL = {0}）。', sig(res.betaL, 2)))}</div>`);

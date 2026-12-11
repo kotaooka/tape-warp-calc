@@ -583,8 +583,9 @@ for (const c of EXP.bolt) {
   check('剥離の力が許容の 1% 下なら △', W.analyze({ ...base, sf: sfAt(1.01) }).level, 'try');
   truthy('境目の安全率は 1 以上（入力として正しい）', sfAt(0.99) >= 1);
   check('剥離の力が許容の 1% 上なら ✕ 剥がれる', W.analyze({ ...base, sf: sfAt(0.99) }).level, 'peel');
-  const big = W.analyze({ ...base, cond: 'high', A: { ...base.A, d: 20 }, B: { ...base.B, d: 10 }, press: 'platen' });
-  check('反りが大きく剥離の力が超えると ✕ 剥がれる', big.level, 'peel');
+  const big = W.analyze({ ...base, sf: 30 });
+  check('安全率 30 では例の剥離の力が超え、S_剥 は式の範囲内', big.out.Speel, false);
+  check('剥離の力が超えると ✕ 剥がれる', big.level, 'peel');
   check('剥離の力の判定は ✕', big.checks.peel.ok, false);
   check('隙間が閉じないと ✕ 隙間が閉じない（剥離より先）', W.analyze({ ...base, p: 0.01, A: { ...base.A, d: 20 }, B: { ...base.B, d: 10 } }).level, 'gap');
   check('隙間だけ閉じないときも ✕ 隙間が閉じない', W.analyze({ ...base, p: 0.01 }).level, 'gap');
@@ -603,7 +604,12 @@ for (const c of EXP.bolt) {
   check('解説：例（静荷重）の剥がれの上限は式の範囲外の印', !!W.explainRows(W.analyze(base)).find(x => x.key === 'Speel').out, true);
   truthy('解説：剥がれの上限の行は安全の上限の行の前', ex.findIndex(x => x.key === 'Speel') === ex.findIndex(x => x.key === 'S') - 1);
 }
-for (const c of EXP.bolt.filter(x => x.support === 'pin')) check(`${c.name}：ピンも 3 段階が出る`, ['ok', 'try', 'peel'].includes(W.analyze(boltInput(c)).level), true);
+for (const c of EXP.bolt.filter(x => x.support === 'pin')) {
+  const r = W.analyze(boltInput(c));
+  check(`${c.name}：ピンは隙間で ✕ にならない`, r.level !== 'gap', true);
+  check(`${c.name}：ピンの剥離の力の判定 = (E_t/h)·∫u⁺dx（scipy）と許容の比較`, r.checks.peel.ok, c.Et / c.h * c.tint <= r.peelAllow);
+  check(`${c.name}：ピンでも剥離の力が超えると ✕ 剥がれる`, W.analyze({ ...boltInput(c), sf: r.peel / 10 / (c.Et / c.h * c.tint) * 1.01 }).level, 'peel');
+}
 
 if (fails.length) {
   console.log(fails.join('\n'));

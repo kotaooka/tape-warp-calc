@@ -153,12 +153,12 @@ for (const [EIA, EIB, k, L] of [[5e4, 8e4, 15, 150], [800, Infinity, 2, 60], [3e
 check('反り 0 の端の伸び', W.springback({ EIA: 5e4, EIB: 5e4, k: 15, L: 150, kappa0: 0 }).uEnd, 0);
 truthy('両方とも剛体はエラー', W.springback({ EIA: Infinity, EIB: Infinity, k: 15, L: 150, kappa0: 1e-4 }).error);
 
-// 6. 隙間：片持ち梁に等分布荷重 q を掛けたときの先端のたわみ qa⁴/(8EI)（機械工学便覧）とテープの圧縮 p·h/E の和
+// 6. 隙間：片持ち梁に等分布荷重 q を掛けたときの先端のたわみ qa⁴/(8EI)（機械工学便覧）の 2 枚分。テープの縮みは足さない
 {
-  const p = 0.1, b = 12, L = 150, EIA = 5e4, EIB = 2e5, h = 0.8, Et = 1.0;
+  const p = 0.1, b = 12, L = 150, EIA = 5e4, EIB = 2e5;
   const q = p * b, a = L / 2;
-  check('閉じられる量', W.gapClosure({ p, b, L, EIA, EIB, h, Et }), q * a ** 4 / (8 * EIA) + q * a ** 4 / (8 * EIB) + p * h / Et, 1e-12);
-  check('剛体どうしはテープの圧縮だけ', W.gapClosure({ p, b, L, EIA: Infinity, EIB: Infinity, h, Et }), p * h / Et, 1e-12);
+  check('閉じられる量', W.gapClosure({ p, b, L, EIA, EIB }), q * a ** 4 / (8 * EIA) + q * a ** 4 / (8 * EIB), 1e-12);
+  check('剛体どうしは閉じない', W.gapClosure({ p, b, L, EIA: Infinity, EIB: Infinity }), 0);
 }
 
 // 7. 全体の解析
@@ -238,7 +238,7 @@ truthy('表に無い材質はエラー', (W.analyze({ ...base, A: { ...base.A, m
   const r = W.analyze(inp);
   truthy('片端の形で計算できる', !r.error && r.shape === 'end');
   const EIA = W.flexural(2400, 0.37, 30, 2), EIB = W.flexural(2300, 0.35, 30, 3);
-  check('片端の隙間の閉じられる量 = p·b·a⁴/8·Σ1/EI + p·h/E', r.closure, 0.1 * 12 * 40 ** 4 / 8 * (1 / EIA + 1 / EIB) + 0.1 * 0.8 / base.Et, 1e-12);
+  check('片端の隙間の閉じられる量 = p·b·a⁴/8·Σ1/EI', r.closure, 0.1 * 12 * 40 ** 4 / 8 * (1 / EIA + 1 / EIB), 1e-12);
   const u1 = W.springbackCurl({ EIA, EIB, k: base.Et / 0.8 * 12, L: 150, a: 40, kappa: 2 * 0.5 / 40 ** 2 });
   check('片端の端の伸び（κ = 2δ/a²、δ = δA + δB）', r.uEnd, u1.uEnd, 1e-12);
   check('片端の上限は反りによらない', W.analyze({ ...inp, A: { ...base.A, d: 0.01 } }).S, r.S, 1e-9);
@@ -268,16 +268,15 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   const beta = (k * (1 / EI(A) + 1 / EI(B)) / 4) ** 0.25;
   const dsum = A.d + B.d;
   check('解説：反りの曲率（弓なり）κ = 8(δA + δB)/L²', r.kappa, 8 * dsum / base.L ** 2, 1e-15);
-  const pl = base.p / 1000 * base.b * (base.L / 2) ** 4 / 8 * (1 / EI(A) + 1 / EI(B)), tp = base.p / 1000 * h / base.Et;
+  const pl = base.p / 1000 * base.b * (base.L / 2) ** 4 / 8 * (1 / EI(A) + 1 / EI(B));
   check('解説：板のたわみで閉じる隙間 = p·b·(L/2)⁴/8 × (1/EI_A + 1/EI_B)', r.closurePlate, pl, 1e-12);
-  check('解説：テープが縮んで閉じる隙間 = p·h/E', r.closureTape, tp, 1e-12);
-  check('解説：閉じられる隙間は 2 つの和', r.closure, pl + tp, 1e-12);
+  check('解説：閉じられる隙間は板のたわみだけ（テープの縮みを足さない）', r.closure, pl, 1e-12);
   const rows = W.explainRows(r), get = key => rows.find(x => x.key === key);
   const want = {
     EIA: EI(A), EIB: EI(B), k, beta, betaL: beta * base.L, kappa: 8 * dsum / base.L ** 2,
     uEnd: r.uEnd * 1000, sigma: ks * r.uEnd * 1000, eps: r.uEnd / h * 100, G: 0.5 * ks * r.uEnd ** 2 * 1000,
-    Gallow: 2 * 7.5 / 10 / 2 * 1000, sigAllow: 1.7, closure: pl + tp,
-    S: Math.min(1.7e-3 / (ks * r.uEnd / dsum), Math.sqrt((2 * 7.5 / 10 / 2) / (0.5 * ks * (r.uEnd / dsum) ** 2)), pl + tp)
+    Gallow: 2 * 7.5 / 10 / 2 * 1000, sigAllow: 1.7, closure: pl,
+    S: Math.min(1.7e-3 / (ks * r.uEnd / dsum), Math.sqrt((2 * 7.5 / 10 / 2) / (0.5 * ks * (r.uEnd / dsum) ** 2)), pl)
   };
   for (const [key, v] of Object.entries(want)) {
     const row = get(key);
@@ -314,8 +313,53 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   check('応力の上限が R を少し超えたら範囲外', at(1.001).out.sigma, true);
   check('S が R を超えたら S も範囲外', at(1.001).out.S, at(1.001).S > r.range);
   truthy('解説の表：範囲外の行に印', W.explainRows(r).find(x => x.key === 'closure').out === true);
-  truthy('解説の表：範囲外の隙間の内訳に板の値を出さない', !W.explainRows(r).find(x => x.key === 'closure').sub.includes(`板 ${+r.closurePlate.toPrecision(4)}`));
+  truthy('解説の表：範囲外の隙間の内訳に板の値を出さない', !W.explainRows(r).find(x => x.key === 'closure').sub.includes(`板のたわみ ${+r.closurePlate.toPrecision(4)}`));
   truthy('解説の表：範囲内の S に印なし', !W.explainRows(r).find(x => x.key === 'S').out);
+}
+{
+  const bolt = { ...base, mount: 'bolt', press: 'point', push: 10, pushUnit: 'N' };
+  const gapAt = (r, x) => r.dsum * r.shapeAt(x) - r.pressed.A(x) - r.pressed.B(x);
+  for (const [name, inp] of [['弓なり', bolt], ['片端', { ...bolt, shape: 'end', a: 40 }], ['e=20', { ...bolt, e: 20 }]]) {
+    const r = W.analyze(inp);
+    check(`圧着の形：${name} 要る力以上なら閉じる`, r.pressed.closed, true);
+    check(`圧着の形：${name} 厳しい方の縁の隙間がちょうど 0`, Math.abs(gapAt(r, r.gapEdge.x)) < 1e-12, true);
+    check(`圧着の形：${name} ボルトでは動かない`, r.pressed.A(-r.L / 2), 0);
+    const weak = W.analyze({ ...inp, push: r.Preq / 2 });
+    check(`圧着の形：${name} 半分の力では閉じない`, weak.pressed.closed, false);
+    check(`圧着の形：${name} 半分の力の押し下げは半分`, weak.pressed.A(r.x2), r.pressed.A(r.x2) / 2, 1e-9);
+  }
+  {
+    const r = W.analyze({ ...bolt, press: 'roller', p: 1e-3 });
+    const n = 4000, q = r.p / 1000 * r.ell, dx = (r.x2 - r.x1) / n;
+    for (const x of [-30, r.x1, (r.x1 + r.x2) / 2, r.x2]) {
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += q * dx * W.pointDefl(x + r.L / 2, r.x1 + (i + 0.5) * dx + r.L / 2);
+      check(`圧着の形：ローラー x=${x} 部品A`, r.pressed.A(x), sum / r.EIA, 1e-6);
+      check(`圧着の形：ローラー x=${x} 部品B`, r.pressed.B(x), sum / r.EIB, 1e-6);
+    }
+  }
+  {
+    const r = W.analyze({ ...bolt, support: 'pin' }), xm = (r.x1 + r.x2) / 2;
+    check('圧着の形：ピンは帯の中央で当たる', Math.abs(gapAt(r, xm)) < 1e-12, true);
+  }
+  for (const inp of [base, { ...bolt, press: 'platen' }]) {
+    const r = W.analyze(inp), lay = V.layout(r, 1);
+    truthy('圧着の形：全長に沿って貼る・平板では平ら', Math.max(...lay.yA) - Math.min(...lay.yA) < 1e-9 && !lay.tool);
+  }
+  for (const press of ['point', 'roller', 'platen']) for (const support of ['clamp', 'pin']) for (const shape of ['bow', 'end']) for (const b of [3, 12, 60]) for (const e of [0, 30]) for (const push of [0.01, 10]) {
+    const r = W.analyze({ ...bolt, press, support, shape, a: 40, b, e, push });
+    let overlap = 0, off = 0;
+    for (let t = 0; t <= 2; t += 0.1) { const lay = V.layout(r, t); lay.yA.forEach((y, i) => { if (y > lay.yB[i] - 1) overlap++; if (y - lay.tA < 0 || lay.yB[i] + lay.tB > lay.H) off++; }); }
+    check(`図：${press}・${support}・${shape}・b=${b}・e=${e}・P=${push} で板が重ならない`, overlap, 0);
+    check(`図：${press}・${support}・${shape}・b=${b}・e=${e}・P=${push} で枠に収まる`, off, 0);
+  }
+  for (const press of ['point', 'roller']) {
+    const r = W.analyze({ ...bolt, press }), m = V.mesh(r, V.layout(r, 1));
+    truthy(`3D：${press} の圧着に押す道具がある`, m.faces.some(f => f.body === 'P'));
+    check(`3D：${press} の裏の台は 1 点で押すときだけ`, m.faces.some(f => f.body === 'S'), press === 'point');
+    truthy(`3D：${press} の貼る前・離したあとに道具が無い`, [0, 1.5, 2].every(t => !V.mesh(r, V.layout(r, t)).faces.some(f => f.body === 'P')));
+    truthy(`3D：${press} の道具の頂点に NaN が無い`, m.verts.every(v => v.every(Number.isFinite)));
+  }
 }
 {
   const cases = [['例', base], ['片端', { ...base, shape: 'end', a: 40 }], ['剛体', { ...base, B: { ...base.B, mat: 'rigid' } }], ['幅違い', { ...base, b: 6, A: { ...base.A, B: 50 } }], ['反り 0', { ...base, A: { ...base.A, d: 0 }, B: { ...base.B, d: 0 } }]];
@@ -461,7 +505,7 @@ for (const c of EXP.bolt) {
   const kap = 8 * 0.5 / 150 ** 2, C = 1 / c.EIA + 1 / c.EIB;
   const q = 0.1 * c.ell, x1 = c.x1, x2 = c.x2, m = 4000;
   const defl = x => { let s = 0; const ds = (x2 - x1) / m; for (let i = 0; i <= m; i++) { const t = x1 + i * ds, w = i === 0 || i === m ? 1 : i % 2 ? 4 : 2; s += w * (t <= x ? q * t * t * (3 * x - t) / 6 : q * x * x * (3 * t - x) / 6); } return s * ds / 3 * C; };
-  const lim = Math.min(...[x1, x2].map(x => (defl(x) + 0.1 * 0.8 / 0.4) / (8 / 150 ** 2 * x * x / 2)));
+  const lim = Math.min(...[x1, x2].map(x => defl(x) / (8 / 150 ** 2 * x * x / 2)));
   rel('ボルト固定：隙間の上限 = 縁の隙間をテープの所だけの圧着で閉じられる反りの合計（内側・外側の厳しい方）', r.limits.gap, lim, 1e-6);
   check('ボルト固定：元の形は端で 4 × 反りの合計（弓なり）', r.shapeAt(75), 4, 1e-12);
   const M = kap / C;
@@ -524,18 +568,36 @@ for (const c of EXP.bolt) {
     const z = W.analyze({ ...pushInput(c, 1), shape: 'end', a: 10, e: 20 });
     check('テープの所に元の隙間が無い：要る力は 0', z.Preq, 0);
     check('テープの所に元の隙間が無い：上限の力も 0（NaN にしない）', z.PreqS, 0);
-    check('テープの所に元の隙間が無い：テープの縮みにローラーの値を残さない', z.closureTape, 0);
     truthy('テープの所に元の隙間が無い：解説の行は数値の式を出さない', !W.explainRows(z).find(x => x.key === 'Preq').sub.includes('∞'));
   }
   {
     const flex = EXP.point.find(x => x.name === 'ボルト 固定 弓なり 例');
     rel('押すのは部品 A だけ：相手が ABS でも剛体でも要る力は同じ（scipy の値どうし）', flex.Preq, c.Preq, 1e-9);
     rel('押すのは部品 A だけ：相手が ABS でも剛体でも要る力は同じ（計算）', W.analyze(pushInput(flex, 1)).Preq, W.analyze(pushInput(c, 1)).Preq, 1e-12);
-    truthy('部品 A が剛体なら、隙間はテープの縮みだけで閉じる（要る力がとても大きい）', W.analyze({ ...pushInput(flex, 1), A: { mat: 'rigid', t: 2, B: 30, d: 0.3 } }).Preq > 1000 * W.analyze(pushInput(flex, 1)).Preq);
+    const rigidA = d => W.analyze({ ...pushInput(flex, 1e6), A: { mat: 'rigid', t: 2, B: 30, d: 0 }, B: { mat: 'ABS', t: 3, B: 30, d } });
+    check('部品 A が剛体なら、どれだけ強く押しても隙間は閉じない', rigidA(0.5).level, 'gap');
+    check('部品 A が剛体なら、要る力は無限大', rigidA(0.5).Preq, Infinity);
+    check('部品 A が剛体でも、反り 0 なら隙間は ○（NaN にしない）', [rigidA(0).checks.gap.ok, rigidA(0).checks.gap.ratio, rigidA(0).Preq].join(), 'true,0,0');
+    truthy('部品 A が剛体でも図の座標に NaN が無い', [0, 1, 2].every(t => V.layout(rigidA(0.5), t).yA.every(Number.isFinite)));
   }
   const pin = W.analyze({ ...pushInput(c, 1), support: 'pin' });
   check('1 点で押す：ピンは隙間を判定しない', pin.limits.gap, null);
   check('1 点で押す：ピンは要る力を出さない', pin.Preq, null);
+  for (const press of ['point', 'roller']) check(`ピンでは押す力・圧着圧力が空でも計算できる（${press}）`, !W.analyze({ ...pushInput(c, ''), press, p: '', support: 'pin' }).error, true);
+  {
+    const at = (o, push) => W.analyze({ ...W.EXAMPLE, mount: 'bolt', press: 'point', push, pushUnit: 'N', ...o });
+    check('圧力：36 N を 12 × 30 mm に掛けると 100 kPa（3M の推奨。36 / 360 = 0.1 MPa）', at({}, 36).pressure, 100, 1e-12);
+    check('圧力：100 kPa ちょうどなら注意なし', at({}, 36).pressRec, null);
+    check('圧力：足りないと、100 kPa に要る力 36 N を出す', at({}, 35).pressRec.force, 36, 1e-12);
+    check('圧力：ローラーは入れた圧力で見る', [at({ press: 'roller', p: 99 }).pressRec !== null, at({ press: 'roller', p: 100 }).pressRec !== null].join(), 'true,false');
+    check('圧力：平板・ピンでは見ない', [at({ press: 'platen' }).pressRec, at({ support: 'pin' }, 1).pressRec].join(), ',');
+    const pinned = at({ support: 'pin' }, 40);
+    const xc = 144, want = 4 * 0.5 * (xc / 300) ** 2;
+    check('中ほどの下がり：ピンは放物線と弦の差の最大 = δ·(x_c/L)²', pinned.pressSag, want, 1e-3);
+    check('中ほどの下がり：平板で挟むときは押している間の下がりは 0', at({ press: 'platen' }).pressSag, 0);
+    const rr = at({}, 40);
+    check('中ほどの下がり：離したあとは u の最小（帯の外）', rr.freeSag, -Math.min(...rr.dist.filter(d => !d.tape).map(d => d.u)), 1e-12);
+  }
   const roll = W.analyze(boltInput(EXP.bolt[0]));
   check('ローラーでは要る力を出さない', roll.Preq, null);
   truthy('全長に沿って貼る形では 1 点で押せない', (W.analyze({ ...W.EXAMPLE, press: 'point', push: 1, pushUnit: 'N' }).bad || []).includes('press'));
@@ -589,6 +651,12 @@ for (const c of EXP.bolt) {
   check('剥離の力の判定は ✕', big.checks.peel.ok, false);
   check('隙間が閉じないと ✕ 隙間が閉じない（剥離より先）', W.analyze({ ...base, p: 0.01, A: { ...base.A, d: 20 }, B: { ...base.B, d: 10 } }).level, 'gap');
   check('隙間だけ閉じないときも ✕ 隙間が閉じない', W.analyze({ ...base, p: 0.01 }).level, 'gap');
+  const beyond = d => W.analyze({ ...base, allow: 'dynamic', A: { ...base.A, d }, B: { ...base.B, d } });
+  check('式の範囲：片方ずつは 1% 以下でも、合計が R を超えたら印を出す', [beyond(0.74).overRange, beyond(0.76).overRange].join(), 'false,true');
+  const refs = W.analyze({ ...base, mount: 'bolt' });
+  check('参考の行：応力だけの超過は ✕ にしない', [refs.center.ok, refs.center.hard].join(), 'false,false');
+  check('参考の行：剥離まで超えたら ✕', W.analyze({ ...base, mount: 'bolt', sf: 1000 }).center.hard, true);
+  check('参考の行：同じ向きも剥離の力を見る', W.analyze({ ...base, sf: 1000 }).same.hard, true);
   const small = W.analyze({ ...base, A: { ...base.A, d: 0.03 }, B: { ...base.B, d: 0.02 } });
   check('反りが小さければ ○ 貼れます', small.level, 'ok');
   check('○ のとき ok は true', small.ok, true);

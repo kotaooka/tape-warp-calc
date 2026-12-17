@@ -235,18 +235,17 @@ def point_cantilever(L, xc, xs):
 def point_press(c):
     """ボルトで固定した 2 枚を、テープの帯の中央を 1 点で押したときに、テープの内側・外側の縁の元の隙間を閉じるのに要る力。
     元の隙間は、ボルトの所で接線が平らな形 δ·g(x)（弓なり g = 4(x/L)²、片端 g = ((x − (L − a))/a)²、x > L − a）。
-    押すのは部品 A で、B は動かない（A だけが曲がる）。閉じられる量 = P·w(x)/EI_A + P/(ℓ·b)·h/E_t。反りの合計 δ = 0.5 mm で要る力を出す。"""
+    押すのは部品 A で、B は動かない（A だけが曲がる）。閉じられる量 = P·w(x)/EI_A（テープの縮みは足さない）。反りの合計 δ = 0.5 mm で要る力を出す。"""
     L, a = c["L"], c["a"]
     x2 = L - c["e"]; x1 = x2 - c["b"]; xc = (x1 + x2) / 2
     w = point_cantilever(L, xc, [x1, x2, xc])
     comp = 1 / c["EIA"]
-    tape = c["h"] / c["Et"] / (c["ell"] * c["b"])
 
     def g(x):
         if a is None:
             return 4 * (x / L) ** 2
         return ((x - (L - a)) / a) ** 2 if x > L - a else 0.0
-    per = [comp * w[0] + tape, comp * w[1] + tape]
+    per = [comp * w[0], comp * w[1]]
     need = max(0.5 * g(x) / p for x, p in zip([x1, x2], per))
     return {"x1": x1, "x2": x2, "xc": xc, "w": w, "Preq": need}
 

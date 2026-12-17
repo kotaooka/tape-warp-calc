@@ -119,6 +119,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .msg.err { background: var(--ng-weak); color: var(--ng); }
 .msg.warn { background: var(--warn-weak); color: var(--warn); }
 .msg.info { background: var(--accent-weak); color: var(--ink); }
+.notes > summary { cursor: pointer; font-size: .88rem; color: var(--warn); }
+.notes > .hint { margin-top: 6px; }
 .msgs { display: flex; flex-direction: column; gap: 6px; }
 .sub { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .figure { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
@@ -175,6 +177,7 @@ footer a { color: inherit; }
 @media (max-width: 760px) {
   .btn, .seg button, nav.tabs button, input[type="text"], select { min-height: 44px; }
   details.fold > summary { min-height: 44px; line-height: 44px; }
+  .notes > summary { padding: 11px 0; }
   .btn { display: inline-flex; align-items: center; justify-content: center; }
   .brand .home { display: inline-flex; align-items: center; min-height: 44px; }
   }

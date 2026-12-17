@@ -15,7 +15,7 @@
     return loc(v, { minimumFractionDigits: Math.min(dec, 6), maximumFractionDigits: Math.min(dec, 6) });
   };
   const plain = v => Number.isFinite(v) ? loc(v, { maximumFractionDigits: 6 }) : '―';
-  const times = r => r >= 100 ? t('100倍超') : t('{0}倍', sig(r, 2));
+  const times = r => r >= 100 ? t('100倍超') : r > 0 && r < 0.01 ? t('<0.01倍') : t('{0}倍', sig(r, 2));
   function toast(m) { const el = $('toast'); el.textContent = m; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { el.hidden = true; }, 2200); }
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const KEY = 'tape-warp-calc-inputs';
@@ -71,15 +71,16 @@
     $('pHint').textContent = pin && st.press !== 'platen'
       ? t('ピンでは、板がボルトの所で回って隙間が閉じるとみなすので、押す力や圧力は計算に使いません。貼るときは、3Mが勧める約100kPaがテープに掛かるように押してください。')
       : st.press === 'point'
-      ? t('部品Aの側から、テープの帯の中央を、帯の横の長さℓ全体に当たる道具で押し、部品Bは動かないとみなします。その力で隙間が閉じるかを判定し、閉じるのに要る力も出します。押す道具が板の端まで覆うときは、ローラー・手で圧着を選んでください。')
+      ? t('部品Aの側から、テープの帯の中央を、帯の横の長さℓ全体に当たる道具で押し、部品Bは動かないとみなします。その力で隙間が閉じるかを判定し、閉じるのに要る力も出します。押す道具が板の端まで覆うときは、ローラー・手を選んでください。')
       : t('3Mはテープに約100kPaが掛かるように押すことを勧めています。平板で挟むと板は平らになるので、隙間の判定はしません。');
+    ['E', 'nu'].forEach(k => document.querySelectorAll(`[data-row="${k}"]`).forEach(el => { el.hidden = st.A_mat !== 'custom' && st.B_mat !== 'custom'; }));
     $('sigBox').hidden = st.allow !== 'custom';
     document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.shape)));
     const end = st.shape === 'end', bolt = st.mount === 'bolt';
     $('aBox').hidden = !end; $('aHint').hidden = !end;
     document.querySelectorAll('#mount button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.mount)));
     document.querySelectorAll('#support button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st.support)));
-    $('boltBox').hidden = !bolt; $('support').hidden = !bolt;
+    $('boltBox').hidden = !bolt; $('supportBox').hidden = !bolt;
     $('Llabel').innerHTML = bolt ? t('ボルトから端まで <b>L</b> [mm]') : t('貼る長さ <b>L</b> [mm]');
     $('mountHint').textContent = bolt
       ? t('左端をボルトで2枚まとめて留め、右端から距離eの所に、幅bのテープを板の幅の向きに長さℓだけ貼るとみなします（ℓを空けると板幅）。反りδは長さLに対する量です。ピンではボルトの所で板が回れるので、隙間の判定はしません。')
@@ -108,8 +109,8 @@
       if (/^[AB]_(E|nu)$/.test(id) && e.target.disabled) return;
       st[id] = e.target.value;
       if (/^[AB]_mat$/.test(id)) syncMat(id[0]);
-      if (id === 'allow') syncControls();
-      store.set(KEY, st); render();
+      if (id === 'allow' || /^[AB]_mat$/.test(id)) syncControls();
+      store.set(KEY, st); render(e.type !== 'input');
     }
   };
   document.querySelectorAll('main input[type="text"], main select').forEach(el => { el.addEventListener('input', onInput); el.addEventListener('change', onInput); });
@@ -124,7 +125,7 @@
     store.set(KEY, st); fill(); render();
   });
 
-  let res = null, ph = 2, raf = 0;
+  let res = null, ph = 2, raf = 0, openBad = true;
   const FIELD_OF = k => k.replace('.', '_');
   const SOFT = 4;
   const BAD_TEXT = {
@@ -136,23 +137,13 @@
   function renderVerdict() {
     const v = $('verdict');
     if (res.error) { v.innerHTML = `<div class="mark">${esc(t('― 計算できません'))}</div><div class="kpi wide" style="grid-column:2/-1"><span>${esc(t(res.error))}</span></div>`; return; }
-    const lim = res.limits;
-    const names = { sigma: '端の応力', eps: '端のひずみ', peel: '剥離の力', G: '剥離エネルギー', gap: '隙間' };
-    const gov = Object.keys(lim).filter(k => lim[k] !== null).sort((a, b) => lim[a] - lim[b])[0];
     const kpi = (label, val, unit, extra = '') => `<div class="kpi"><span>${esc(label)}</span><b>${esc(val)}</b><small>${esc(unit)}</small>${extra}</div>`;
-    const sumLabel = res.out.S ? t('入れた反りの合計（式の範囲 R = {0} mm）', sig(res.range)) : t('入れた反りの合計（上限を決めているのは{0}）', t(names[gov]).replace(/^./, c => c.toLowerCase()));
-    const outNote = '<small class="outr" style="display:block;margin:0">' + esc(t('浅い反りの範囲では制限なし（式の範囲外）')) + '</small>';
-    const half = v => `<small class="outr" style="display:block;margin:0">${esc(t('2枚で等分するときは各 {0} mm', v))}</small>`;
-    const limits = (res.out.S
-      ? kpi(t('安全の上限（反りの合計 A + B）'), sig(res.range), t('mm 超'), outNote)
-      : kpi(t('安全の上限（反りの合計 A + B）'), sig(res.S), 'mm', half(sig(res.S / 2))))
-      + (res.out.Speel
-        ? kpi(t('剥がれの上限（反りの合計 A + B）'), sig(res.range), t('mm 超'), outNote)
-        : kpi(t('剥がれの上限（反りの合計 A + B）'), sig(res.Speel), 'mm'));
+    const limit = (label, out, v) => kpi(label, sig(out ? res.range : v), out ? t('mm 超') : 'mm', out ? `<small class="outr">${esc(t('（式の範囲外）'))}</small>` : '');
     const MARK = { ok: ['ok', '○ 貼れます'], try: ['warn', '△ 試作で確かめる'], peel: ['ng', '✕ 剥がれるおそれ'], gap: ['ng', '✕ 隙間が閉じない'] }[res.level];
     v.innerHTML = `<div class="mark ${MARK[0]}">${esc(t(MARK[1]))}</div>
-      ${limits}
-      <div class="kpi wide"><span>${esc(sumLabel)}</span><b>${esc(plain(+res.dsum.toPrecision(12)))}</b><small>${esc(res.out.S ? 'mm' : res.S > 0 ? t('mm（上限の{0}倍）', sig(res.dsum / res.S, 2)) : 'mm')}</small></div>`;
+      ${kpi(t('入れた反りの合計'), plain(+res.dsum.toPrecision(4)), 'mm')}
+      ${limit(t('安全の上限'), res.out.S, res.S)}
+      ${limit(t('剥がれの上限'), res.out.Speel, res.Speel)}`;
   }
 
   let copyRows = [];
@@ -160,11 +151,11 @@
     document.querySelectorAll('main input.bad, main select.bad').forEach(el => { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); });
     const msgs = [];
     if (res.error) {
-      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) { el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); } });
-      const BT = st.mount === 'bolt' ? { ...BAD_TEXT, L: 'ボルトから端まで', b: 'テープ幅（正の値）' } : BAD_TEXT;
+      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) { const d = el.closest('details'); if (d && openBad) d.open = true; el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); } });
+      const BT = st.mount === 'bolt' ? { ...BAD_TEXT, L: 'ボルトから端まで', b: 'テープ幅（正の値で、L以下）' } : BAD_TEXT;
       const list = (res.bad || []).map(k => BT[k] ? t(BT[k]) : k);
       msgs.push(`<div class="msg err">× ${esc(list.length ? t('{0}（{1}）', t(res.error), [...new Set(list)].join(t('、'))) : t(res.error))}</div>`);
-      $('msgs').innerHTML = msgs.join(''); $('res').innerHTML = ''; copyRows = [];
+      $('msgs').innerHTML = msgs.join(''); $('res').innerHTML = ''; $('ref').innerHTML = ''; $('refBox').hidden = true; copyRows = [];
       return;
     }
     const L = res.L;
@@ -181,10 +172,9 @@
     if (res.pressSag > res.h) msgs.push(`<div class="msg warn">! ${esc(t('押すと板の中ほどが約{0}mm近づき、テープの厚さ{1}mmを超えるので、テープの所が閉じる前に板どうしが当たります。実際は要る力が増え、隙間が閉じないことがあります。', sig(res.pressSag, 2), plain(res.h)))}</div>`);
     if (res.freeSag > res.h) msgs.push(`<div class="msg warn">! ${esc(t('離したあと、板の中ほどが約{0}mm近づき、テープの厚さ{1}mmを超えるので、板どうしが当たります。当たる力は計算に入れていないので、判定は目安として見てください。', sig(res.freeSag, 2), plain(res.h)))}</div>`);
     if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push(`<div class="msg info">${esc(t('3Mは、金属やガラスのような曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。相手を剛体とみなすときの目安にしてください。'))}</div>`);
-    if (res.level === 'try') msgs.push(`<div class="msg warn">△ ${esc(t('端の応力かひずみは許容を超えますが、剥離の力と剥離エネルギーは許容に達しません。公開データではこの間で剥がれるかを決められないので、実物を貼り、使う温度に置いて確かめてください。'))}</div>`);
-    if (res.level === 'gap') msgs.push(`<div class="msg err">✕ ${esc(res.closure === 0 ? t('押すのは部品Aですが、剛体で曲がらないので隙間が閉じません。曲がる方を部品Aにするか、ローラー・手で圧着を選んでください。') : t('圧着で隙間が閉じないので、平らに貼れません。圧着の力を上げるか、反りを小さくしてください。'))}</div>`);
+    if (res.level === 'try') msgs.push(`<div class="msg warn">△ ${esc(t('端の応力かひずみが目安を超えます。剥離の力は許容以下ですが、剥がれないとは言い切れないので、実物を貼り、使う温度に置いて確かめてください。'))}</div>`);
+    if (res.level === 'gap') msgs.push(`<div class="msg err">✕ ${esc(res.closure === 0 ? t('押すのは部品Aですが、剛体で曲がらないので隙間が閉じません。曲がる方を部品Aにするか、ローラー・手を選んでください。') : t('圧着で隙間が閉じないので、平らに貼れません。圧着の力を上げるか、反りを小さくしてください。'))}</div>`);
     if (st.allow === 'dynamic') msgs.push(`<div class="msg warn">! ${esc(t('許容応力に動荷重（短時間の力の目安）を選んでいます。反りの戻り力は貼っている間ずっと掛かるので、○の判定は甘くなります。'))}</div>`);
-    if (!bolt && res.betaL < SOFT) msgs.push(`<div class="msg info">${esc(t('テープが板に比べて柔らかく、離したあと板は元の反りの近くまで戻り、テープは全体が伸び縮みします（βL = {0}）。', sig(res.betaL, 2)))}</div>`);
     $('msgs').innerHTML = msgs.join('');
     const mark = c => c.ok === null ? `<span class="judge na">${esc(t('― 判定なし'))}</span>` : c.ok ? `<span class="judge ok">○ ${esc(times(c.ratio))}</span>` : c.soft ? `<span class="judge warn">△ ${esc(times(c.ratio))}</span>` : `<span class="judge ng">✕ ${esc(times(c.ratio))}</span>`;
     const soft = c => ({ ...c, soft: true });
@@ -194,19 +184,16 @@
     const C = res.checks;
     const kPa = v => sig(v * 1000);
     const rows = [
-      [bolt ? t('テープの縁の応力（{0}）', edgeName(res.xMax)) : t('端の応力'), t('許容 {0} kPa', plain(+(res.sigAllow * 1000).toPrecision(12))), kPa(res.sigma), 'kPa', soft(C.sigma)],
-      [bolt ? t('テープの縁のひずみ（伸び {0} µm）', sig(res.uEnd * 1000)) : t('端のひずみ（伸び {0} µm）', sig(res.uEnd * 1000)), res.epsAllow === null ? t('許容ひずみ未入力') : t('許容 {0} %', plain(+(res.epsAllow * 100).toPrecision(12))), sig(res.eps * 100), '%', soft(C.eps)],
-      bolt ? [t('剥離の力（帯の引張の合計 ÷ ℓ）'), t('許容 {0} N/mm（剥離強さ {1} N/cm ÷ 10 ÷ 安全率 {2}）。引張の合計 {3} N（引張の範囲 {4} mm）', sig(res.peelAllow), plain(res.peel), plain(res.sf), sig(res.force), sig(res.tensionLen, 2)), sig(res.peelForce), 'N/mm', C.peel]
-        : [t('剥離の力（端の引張の合計 ÷ b）'), t('許容 {0} N/mm（剥離強さ {1} N/cm ÷ 10 ÷ 安全率 {2}）。片端の引張の合計 {3} N（端から {4} mm の範囲）', sig(res.peelAllow), plain(res.peel), plain(res.sf), sig(res.force), sig(res.tensionLen, 2)), sig(res.peelForce), 'N/mm', C.peel],
-      [t('剥離エネルギー'), t('許容 {0} J/m²（剥離強さ {1} N/cm × 2 ÷ 安全率 {2}）', sig(res.Gc / res.sf * 1000), plain(res.peel), plain(res.sf)), sig(res.G * 1000), 'J/m²', C.G],
-      res.platen ? [t('隙間'), t('平板で挟むので判定しません'), sig(res.dsum), 'mm', C.gap]
-        : bolt && res.support === 'pin' ? [t('隙間'), t('ピンでは板がボルトの所で回って閉じるので判定しません'), sig(res.dsum), 'mm', C.gap]
-        : res.press === 'point' ? [t('隙間（押す力で閉じるか）'), res.out.gap ? t('閉じられる反りの合計 {0} mm超（式の範囲外。十分に閉じる）', sig(res.range)) : t('閉じられる反りの合計 {0} mm（{1}で決まる）', sig(res.closure), t(res.gapEdge.edge === 'inner' ? 'テープの内側の縁' : 'テープの外側の縁')), sig(res.dsum), 'mm', C.gap]
-        : bolt ? [t('隙間（テープの所を圧着で閉じるか）'), res.out.gap ? t('閉じられる反りの合計 {0} mm超（式の範囲外。十分に閉じる）', sig(res.range)) : t('閉じられる反りの合計 {0} mm（{1}で決まる）', sig(res.closure), t(res.gapEdge.edge === 'inner' ? 'テープの内側の縁' : 'テープの外側の縁')), sig(res.dsum), 'mm', C.gap]
-        : [t('隙間（圧着で閉じるか）'), res.out.gap ? t('閉じられる量 {0} mm超（式の範囲外。十分に閉じる）', sig(res.range)) : t('閉じられる量 {0} mm', sig(res.closure)), sig(res.dsum), 'mm', C.gap]
+      [t('端の応力'), t('許容 {0} kPa', plain(+(res.sigAllow * 1000).toPrecision(12))) + (bolt ? t('（{0}）', edgeName(res.xMax)) : ''), kPa(res.sigma), 'kPa', soft(C.sigma)],
+      [t('端のひずみ（伸び {0} µm）', sig(res.uEnd * 1000)), res.epsAllow === null ? t('許容ひずみ未入力') : t('許容 {0} %', plain(+(res.epsAllow * 100).toPrecision(12))), sig(res.eps * 100), '%', soft(C.eps)],
+      [t('剥離の力'), t('許容 {0} N/mm（安全率 {1}）', sig(res.peelAllow), plain(res.sf)), sig(res.peelForce), 'N/mm', C.peel],
+      [t('剥離エネルギー'), t('許容 {0} J/m²（安全率 {1}）', sig(res.Gc / res.sf * 1000), plain(res.sf)), sig(res.G * 1000), 'J/m²', C.G],
+      res.platen ? [t('隙間（反りの合計）'), t('平板で挟むので判定しません'), sig(res.dsum), 'mm', C.gap]
+        : bolt && res.support === 'pin' ? [t('隙間（反りの合計）'), t('ピンでは板がボルトの所で回って閉じるので判定しません'), sig(res.dsum), 'mm', C.gap]
+        : [t('隙間（反りの合計）'), t(res.out.gap ? '閉じられる上限 {0} mm超（式の範囲外）' : '閉じられる上限 {0} mm', sig(res.out.gap ? res.range : res.closure)), sig(res.dsum), 'mm', C.gap]
     ];
     const tip = res.shapeAt(L / 2);
-    if (bolt && res.shape === 'bow') rows[4][1] += t('。値は反りの合計（板の端の隙間は {0} mm）', sig(res.dsum * tip));
+    if (bolt && res.shape === 'bow') rows[4][1] += t('。入れた反りでは、板の端の隙間が {0} mm', sig(res.dsum * tip));
     const ref = [
       bolt && [t('逆の向きに反った場合（参考）'), t('{0}の引張', edgeName(res.xMin)) + refNote(res.center), kPa(res.center.sigma), 'kPa', refMark(res.center)],
       !bolt && res.center && [t('中央に隙間ができる向き（参考）'), t('内側の引張（端から{0} mm）', sig(L / 2 - res.xMin, 2)) + refNote(res.center), kPa(res.center.sigma), 'kPa', refMark(res.center)],
@@ -214,7 +201,9 @@
       res.pushNeed !== null && [t('入れた反りを閉じるのに要る力（参考）'), res.Preq === Infinity ? noForce : t('これより強く押せば隙間が閉じる（押す力 {0}）', force(res.push)), forceNum(res.Preq), forceUnit, { ok: null }],
       res.pushNeed !== null && [t('上限の反りを閉じるのに要る力（参考）'), res.PreqS === Infinity ? noForce : res.PreqSOut ? t('応力・ひずみ・剥離で決まる上限が式の範囲 R = {0} mm を超えるので、R を閉じる力', sig(res.range)) : t('応力・ひずみ・剥離で決まる反りの合計の上限 {0} mm を閉じる力', sig(res.S0)), forceNum(res.PreqS), forceUnit, { ok: null }]
     ].filter(Boolean);
-    $('res').innerHTML = `<table class="res">${[...rows, ...ref].map(r => `<tr><th>${esc(r[0])}<small>${esc(r[1])}</small></th><td>${esc(r[2])}<span class="u">${esc(r[3])}</span>${mark(r[4])}</td></tr>`).join('')}</table>`;
+    if (res.epsAllow === null) ref.unshift(rows.splice(1, 1)[0]);
+    const table = list => `<table class="res">${list.map(r => `<tr><th>${esc(r[0])}<small>${esc(r[1])}</small></th><td>${esc(r[2])}<span class="u">${esc(r[3])}</span>${mark(r[4])}</td></tr>`).join('')}</table>`;
+    $('res').innerHTML = table(rows); $('ref').innerHTML = table(ref); $('refBox').hidden = false;
     const okMark = c => c.ok === null ? '' : c.ok ? '○' : '✕';
     const cu = res.pushUnit === 'gf' ? 'gf' : 'N', cf = v => v === Infinity ? '∞' : res.pushUnit === 'gf' ? +(v / W.GF).toPrecision(12) : v;
     copyRows = [
@@ -239,55 +228,15 @@
   const nice = V.nice;
   const niceUp = v => { const e = Math.floor(Math.log10(v)), f = v / 10 ** e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * 10 ** e; };
 
-  const pressLabel = () => res.platen ? t('平板で挟んで圧着') : res.support === 'pin' ? t(res.press === 'point' ? 'テープの中央を押す' : 'ローラー・手で圧着') : res.press === 'point' ? (res.pushUnit === 'gf' ? t('テープの中央を {0} gf で押す', plain(+(res.push / W.GF).toPrecision(12))) : t('テープの中央を {0} N で押す', plain(res.push))) : t('圧着 {0} kPa', plain(res.p));
-  const phaseName = () => ph < 0.5 ? t('貼る前') : ph < 1.5 ? t('圧着') : t('離したあと');
+  const pressLabel = () => res.platen ? t('平板で挟んで圧着') : res.support === 'pin' ? t(res.press === 'point' ? 'テープの中央を押す' : 'ローラー・手で押す') : res.press === 'point' ? (res.pushUnit === 'gf' ? t('テープの中央を {0} gf で押す', plain(+(res.push / W.GF).toPrecision(12))) : t('テープの中央を {0} N で押す', plain(res.push))) : t('圧着 {0} kPa', plain(res.p));
   function drawSide() {
     const el = $('side');
     document.querySelectorAll('#phase button').forEach(b => b.setAttribute('aria-pressed', String(Math.round(ph) === +b.dataset.v)));
-    $('t').setAttribute('aria-valuetext', phaseName());
-    if (res.error) { el.innerHTML = ''; $('scaleNote').textContent = ''; $('sideLegend').innerHTML = ''; return; }
-    if (view === '3d') { draw3d(); return; }
-    const lay = V.layout(res, ph);
-    const { Wd, H, x0, x1, tA, tB, rel, D, X, yA, yB, tTop, gapEnd, tool, base } = lay;
-    let g = `<svg viewBox="0 0 ${Wd} ${H}" role="img" aria-label="${esc(t('横から見た図'))}">`;
-    for (let i = 0; i < D.length - 1; i++) {
-      if (D[i].tape === false || D[i + 1].tape === false) continue;
-      const over = rel > 0.5 && D[i].sigma > res.sigAllow;
-      const c = over ? 'var(--warn)' : 'var(--ok)';
-      g += `<polygon points="${X[i]},${tTop[i]} ${X[i + 1]},${tTop[i + 1]} ${X[i + 1]},${yB[i + 1]} ${X[i]},${yB[i]}" fill="${c}" fill-opacity="${over ? 0.8 : 0.45}" stroke="${c}" stroke-opacity="${over ? 0.8 : 0.45}" stroke-width=".6"/>`;
-    }
-    const path = (top, bot) => `M${X.map((x, i) => `${x.toFixed(1)},${top[i].toFixed(1)}`).join(' L')} L${X.map((x, i) => `${x.toFixed(1)},${bot[i].toFixed(1)}`).reverse().join(' L')}Z`;
-    g += `<path d="${path(yA.map(y => y - tA), yA)}" fill="var(--ink2)"/><path d="${path(yB, yB.map(y => y + tB))}" fill="var(--muted)"/>`;
-    const n = D.length - 1;
-    if (res.mount === 'bolt') g += boltMark(X[0] + 7, yA[0] - tA - 7, yB[0] + tB + 7);
-    if (base) {
-      const on = D.map((d, i) => i).slice(base.i0, base.i1 + 1);
-      g += `<path d="M${on.map(i => `${X[i].toFixed(1)},${(yB[i] + tB).toFixed(1)}`).join(' L')} L${X[base.i1].toFixed(1)},${base.bottom.toFixed(1)} L${X[base.i0].toFixed(1)},${base.bottom.toFixed(1)}Z" fill="var(--line)" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-    }
-    if (tool) {
-      const on = D.map((d, i) => i).slice(tool.i0, tool.i1 + 1);
-      g += `<path d="M${on.map(i => `${X[i].toFixed(1)},${(yA[i] - tA).toFixed(1)}`).join(' L')} L${X[tool.i1].toFixed(1)},${tool.top.toFixed(1)} L${X[tool.i0].toFixed(1)},${tool.top.toFixed(1)}Z" fill="var(--accent)"/>`;
-    }
-    if (rel === 0 && yB[n] - yA[n] - lay.tp > 2) {
-      g += `<line x1="${X[n] + 8}" y1="${yA[n]}" x2="${X[n] + 8}" y2="${tTop[n]}" stroke="var(--ink)" stroke-width="1"/><line x1="${X[n] + 4}" y1="${yA[n]}" x2="${X[n] + 12}" y2="${yA[n]}" stroke="var(--ink)"/><line x1="${X[n] + 4}" y1="${tTop[n]}" x2="${X[n] + 12}" y2="${tTop[n]}" stroke="var(--ink)"/>`;
-      const over = tool && res.shape === 'end', lx = over ? X[tool.i0] - 8 : X[n] - 4;
-      const ly = over ? Math.max(14, tool.top + 8) : res.shape === 'end' ? Math.min(yA[n] - tA - 8, H - 30) : (yA[n] + tTop[n]) / 2 + 4;
-      g += `<text x="${lx}" y="${ly}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="var(--ink)">${esc(t('隙間 {0} mm', sig(gapEnd)))}</text>`;
-    }
-    if (ph > 0.03 && ph <= 1) {
-      g += `<text x="${Wd / 2}" y="20" text-anchor="middle" font-family="BIZ UDPGothic" font-size="12" fill="var(--accent)">${esc(pressLabel())}</text>`;
-      const ti = D.map((d, i) => d.tape !== false ? i : -1).filter(i => i >= 0);
-      const ax = res.press === 'point' ? [tool ? tool.x : (X[ti[0]] + X[ti[ti.length - 1]]) / 2] : res.mount === 'bolt' ? [0.2, 0.5, 0.8].map(f => X[ti[0]] * (1 - f) + X[ti[ti.length - 1]] * f) : [0.15, 0.5, 0.85].map(f => x0 + f * (x1 - x0));
-      const len = tool ? Math.min(22 * ph, tool.top - 6) : 14 * ph, from = tool ? tool.top - 4 - len : 28;
-      if (!tool || len >= 8) g += ax.map(xx => `<path d="M${xx.toFixed(1)} ${from.toFixed(1)} v${len.toFixed(1)} m-6 -8 l6 8 l6 -8" stroke="var(--accent)" stroke-width="2" fill="none"/>`).join('');
-    }
-    if (rel > 0.5) g += `<text x="${x1}" y="${H - 8}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="${res.checks.sigma.ok ? 'var(--ok)' : 'var(--warn)'}">${esc(t('端の伸び {0} µm ／ {1} kPa', sig(res.uEnd * 1000), sig(res.sigma * 1000)))}</text>`;
-    g += `<text x="${x0}" y="${H - 8}" font-family="BIZ UDPGothic" font-size="11" fill="var(--muted)">${esc(phaseName())}</text>`;
-    g += '</svg>';
-    el.innerHTML = g;
-    sideNotes(lay);
+    el.hidden = !!res.error;
+    if (res.error) { el.innerHTML = ''; $('scaleNote').textContent = ''; $('figNote').textContent = ''; $('sideLegend').innerHTML = ''; return; }
+    draw3d();
   }
-  function sideNotes({ hasWarp, Xw, Xu, Xt, Xh, tool, base }) {
+  function sideNotes({ hasWarp, Xw, Xu, Xt, Xh, tool, base, rel, D }) {
     const fx = v => `×${loc(v, { maximumFractionDigits: 6 })}`;
     const parts = [];
     if (hasWarp) parts.push(t('反り {0}', fx(Xw)), t('テープの伸び {0}', fx(Xu)));
@@ -296,7 +245,7 @@
     const held = !tool ? '' : res.support === 'pin' ? t('押している図は、板がボルトのまわりで回り、テープの中央で当たったときの形です。') : res.pressed.closed ? t('押している図は、テープの所だけを押し、隙間がちょうど閉じたときの形です。') : t('この力では隙間が閉じません。押している図は、その力での形です。');
     $('scaleNote').textContent = (held ? held + ' ' : '') + (parts.length ? t('縦の向きの倍率（長さに対して）：{0}', parts.join(t('、'))) : t('縦横とも同じ縮尺で描いています'));
     const mat = P => res[P].rigid ? t('剛体') : t('{0} {1} mm', res[P].mat.id === 'custom' ? t('任意') : res[P].mat.id, plain(res[P].t));
-    $('sideLegend').innerHTML = `<span style="--c:var(--ink2)">${esc(t('部品A（{0}）', mat('A')))}</span><span style="--c:var(--muted)">${esc(t('部品B（{0}）', mat('B')))}</span><span style="--c:var(--ok)">${esc(t('テープ（{0}）', res.tape.id))}</span><span style="--c:var(--warn)">${esc(t('許容応力を超えた所'))}</span>${tool ? `<span style="--c:var(--accent)">${esc(t('押す道具'))}</span>` : ''}${base ? `<span class="dash" style="--c:var(--muted)">${esc(t('裏から支える台'))}</span>` : ''}`;
+    $('sideLegend').innerHTML = `<span style="--c:var(--ink2)">${esc(t('部品A（{0}）', mat('A')))}</span><span style="--c:var(--muted)">${esc(t('部品B（{0}）', mat('B')))}</span><span style="--c:var(--ok)">${esc(t('テープ（{0}）', res.tape.id))}</span>${rel > 0.5 && D.some(d => d.tape !== false && d.sigma > res.sigAllow) ? `<span style="--c:var(--warn)">${esc(t('許容応力を超えた所'))}</span>` : ''}${tool ? `<span style="--c:var(--accent)">${esc(t('押す道具'))}</span>` : ''}${base ? `<span class="dash" style="--c:var(--muted)">${esc(t('裏から支える台'))}</span>` : ''}`;
   }
 
   function axes(Wd, H, m, xs, ys, xl, yl, sx, sy, fmtX, fmtY) {
@@ -310,16 +259,11 @@
   const ticks = (hi, n = 5) => { const st = niceUp(hi / n); const a = []; for (let v = 0; v <= hi + st * 1e-6; v += st) a.push(+v.toPrecision(12)); return a; };
   const tickFmt = step => v => loc(v, { maximumFractionDigits: Math.max(0, -Math.floor(Math.log10(step)) + (step / 10 ** Math.floor(Math.log10(step)) === 1 ? 0 : 1)) });
 
-  const VIEW_KEY = 'tape-warp-calc-view';
-  let view = store.get(VIEW_KEY) === '3d' ? '3d' : 'side';
   const DEF3 = V.DEFAULT_VIEW;
   let cam = { ...DEF3 };
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const rgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(h); const n = m ? parseInt(m[1], 16) : 0x888888; return [n >> 16, (n >> 8) & 255, n & 255]; };
   const shadeOf = (c, k) => `rgb(${c.map(v => Math.round(v * k)).join(',')})`;
-  function boltMark(x, ya, yb) {
-    return `<g aria-hidden="true"><rect x="${(x - 3).toFixed(1)}" y="${ya.toFixed(1)}" width="6" height="${(yb - ya).toFixed(1)}" fill="var(--ink)"/><rect x="${(x - 8).toFixed(1)}" y="${(ya - 6).toFixed(1)}" width="16" height="6" rx="1.5" fill="var(--ink)"/><rect x="${(x - 8).toFixed(1)}" y="${yb.toFixed(1)}" width="16" height="5" rx="1.5" fill="var(--ink)"/></g>`;
-  }
   function draw3d() {
     const el = $('side');
     const lay = V.layout(res, ph), m = V.mesh(res, lay);
@@ -349,28 +293,22 @@
       const h1 = [b[0] - 9 * ux + 5 * uy, b[1] - 9 * uy - 5 * ux], h2 = [b[0] - 9 * ux - 5 * uy, b[1] - 9 * uy + 5 * ux];
       g += `<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}M${h1[0].toFixed(1)} ${h1[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}L${h2[0].toFixed(1)} ${h2[1].toFixed(1)}" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
-    if (ph > 0.03 && ph <= 1) g += `<text x="${Wd / 2}" y="20" text-anchor="middle" font-family="BIZ UDPGothic" font-size="12" fill="var(--accent)">${esc(pressLabel())}</text>`;
-    if (lay.rel > 0.5) g += `<text x="${Wd - 40}" y="${H - 8}" text-anchor="end" font-family="IBM Plex Mono" font-size="12" fill="${res.checks.sigma.ok ? 'var(--ok)' : 'var(--warn)'}">${esc(t('端の伸び {0} µm ／ {1} kPa', sig(res.uEnd * 1000), sig(res.sigma * 1000)))}</text>`;
-    g += `<text x="40" y="${H - 8}" font-family="BIZ UDPGothic" font-size="11" fill="var(--muted)">${esc(phaseName())}</text>`;
+    const note = [];
+    if (ph > 0.03 && ph <= 1) note.push(pressLabel());
+    if (lay.rel === 0 && lay.gapEnd > 1e-6 * res.dsum) note.push(t(res.mount === 'bolt' ? '板の端の隙間 {0} mm' : '隙間 {0} mm', sig(lay.gapEnd)));
+    if (lay.rel > 0.5) note.push(t('端の伸び {0} µm', sig(res.uEnd * 1000)));
+    $('figNote').textContent = note.join(t('、'));
     el.innerHTML = g + '</svg>';
     sideNotes(lay);
   }
-  function showView() {
-    document.querySelectorAll('#viewMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === view)));
-    $('viewTitle').textContent = view === '3d' ? t('立体の図') : t('横から見た図');
-    $('note3d').hidden = view !== '3d';
-    $('side').classList.toggle('v3d', view === '3d');
-    if (view === '3d') $('side').tabIndex = 0; else $('side').removeAttribute('tabindex');
-  }
-  document.querySelectorAll('#viewMode button').forEach(b => b.addEventListener('click', () => { view = b.dataset.v; store.set(VIEW_KEY, view); showView(); if (res && !res.error) drawSide(); }));
   {
     const el = $('side'), ptrs = new Map();
     let pinch = 0;
-    const redraw = () => { if (view === '3d' && res && !res.error) draw3d(); };
+    const redraw = () => { if (res && !res.error) draw3d(); };
     const clampP = v => Math.max(-1.5, Math.min(1.5, v));
-    el.addEventListener('pointerdown', e => { if (view !== '3d' || (e.pointerType === 'mouse' && e.button !== 0)) return; el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); el.classList.add('dragging'); });
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); el.classList.add('dragging'); });
     el.addEventListener('pointermove', e => {
-      if (view !== '3d' || !ptrs.has(e.pointerId)) return;
+      if (!ptrs.has(e.pointerId)) return;
       const [px, py] = ptrs.get(e.pointerId);
       ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       if (ptrs.size >= 2) {
@@ -384,10 +322,9 @@
     });
     const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; if (!ptrs.size) el.classList.remove('dragging'); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
-    el.addEventListener('wheel', e => { if (view !== '3d') return; e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
-    el.addEventListener('dblclick', () => { if (view !== '3d') return; cam = { ...DEF3 }; redraw(); });
+    el.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
+    el.addEventListener('dblclick', () => { cam = { ...DEF3 }; redraw(); });
     el.addEventListener('keydown', e => {
-      if (view !== '3d') return;
       const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
       if (k) { cam.yaw += k[0]; cam.pitch = clampP(cam.pitch + k[1]); }
       else if (e.key === '+' || e.key === '=') cam.zoom = Math.min(8, cam.zoom * 1.2);
@@ -460,20 +397,19 @@
         : t('テープが板に比べて柔らかいので、テープ全体が伸び縮みします。');
   }
 
-  function stopPlay() { if (raf) { cancelAnimationFrame(raf); raf = 0; $('play').textContent = t('貼る流れを動かす'); } }
-  $('t').addEventListener('input', () => { stopPlay(); ph = $('t').value / 100; drawSide(); });
-  document.querySelectorAll('#phase button').forEach(b => b.addEventListener('click', () => { stopPlay(); ph = +b.dataset.v; $('t').value = ph * 100; drawSide(); }));
+  function stopPlay() { if (raf) { cancelAnimationFrame(raf); raf = 0; $('play').textContent = t('動かす'); } }
+  document.querySelectorAll('#phase button').forEach(b => b.addEventListener('click', () => { stopPlay(); ph = +b.dataset.v; drawSide(); }));
   $('play').addEventListener('click', () => {
     if (raf) { stopPlay(); return; }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { ph = 2; $('t').value = 200; drawSide(); return; }
+    if (reduce) { ph = 2; drawSide(); return; }
     const t0 = performance.now(), dur = 3200;
     $('play').textContent = t('止める');
     const step = now => {
       const k = Math.min(1, (now - t0) / dur);
       ph = k < 0.1 ? 0 : k < 0.45 ? (k - 0.1) / 0.35 : k < 0.6 ? 1 : k < 0.9 ? 1 + (k - 0.6) / 0.3 : 2;
-      $('t').value = ph * 100; drawSide();
-      if (k < 1) raf = requestAnimationFrame(step); else { raf = 0; $('play').textContent = t('貼る流れを動かす'); }
+      drawSide();
+      if (k < 1) raf = requestAnimationFrame(step); else { raf = 0; $('play').textContent = t('動かす'); }
     };
     raf = requestAnimationFrame(step);
   });
@@ -485,7 +421,13 @@
     if (!rows.length) { $('live').innerHTML = `<p class="hint">${esc(t(res.error || '入力を確かめてください。'))}</p>`; return; }
     $('live').innerHTML = `<table class="live">${rows.map(r => `<tr${r.key === 'S' ? ' class="key"' : ''}><th><b>${esc(r.label)}</b><span class="f">${subs(r.formula)}</span><small>= ${subs(r.sub)}</small></th><td>${r.out ? `${esc(sig(res.range, 3))}<span class="u">${esc(t('mm 超'))}</span><span class="outr" style="display:block">${esc(t('式の範囲外'))}</span>` : `${r.value === Infinity ? '∞' : esc(sig(r.value, 4))}<span class="u">${esc(r.unit)}</span>`}</td></tr>`).join('')}</table>`;
   }
-  function render() { res = W.analyze(readInputs()); renderVerdict(); renderResults(); renderExplain(); if (tab === 'calc') renderView(); }
+  function changedSettings() {
+    const def = fromExample(), bolt = st.mount === 'bolt', same = (k, v) => (num(st[k]) === num(v) || (num(st[k]) !== '' && num(v) !== '' && +num(st[k]) === +num(v)));
+    const list = [['cond', '試験条件'], ['sub', '被着体'], ['Et', 'フォームの弾性率'], ['sf', '剥離の安全率'], ['allow', '許容応力'], ['epsAllow', '許容ひずみ'], ...(bolt ? [['ell', '横に貼る長さ ℓ'], ['e', '端からの距離 e']] : [])];
+    return list.filter(([k]) => (['cond', 'sub', 'allow'].includes(k) ? st[k] !== def[k] : !same(k, k === 'e' && num(st.e) !== '' ? '0' : def[k]))).map(([, n]) => t(n));
+  }
+  function render(open = true) { openBad = open; const ch = changedSettings(); $('moreNote').textContent = ch.length ? t('初期値から変更：{0}', ch.join(t('、'))) : ''; res = W.analyze(readInputs());
+    if (res.error && (res.bad || []).includes('e') && +num(st.e) === 0) res.bad = res.bad.flatMap(k => k === 'e' ? ['b', 'L'] : [k]); renderVerdict(); renderResults(); renderExplain(); if (tab === 'calc') renderView(); }
 
   const TAB_KEY = 'tape-warp-calc-tab';
   let tab = store.get(TAB_KEY) === 'explain' ? 'explain' : 'calc';
@@ -524,7 +466,7 @@
   function applyTheme(v) {
     if (v === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = v;
     $('themeBtn').textContent = THEME_LABEL[v];
-    if (res && !res.error && view === '3d' && tab === 'calc') draw3d();
+    if (res && !res.error && tab === 'calc') draw3d();
   }
   $('themeBtn').addEventListener('click', () => {
     theme = THEMES[(THEMES.indexOf(theme) + 1) % 3];
@@ -533,9 +475,9 @@
   });
   window.addEventListener('storage', e => { if (e.key === THEME_KEY || e.key === null) { theme = readTheme(); applyTheme(theme); } });
   applyTheme(theme);
-  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (res && !res.error && view === '3d' && tab === 'calc') draw3d(); }); } catch (e) { }
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (res && !res.error && tab === 'calc') draw3d(); }); } catch (e) { }
 
-  fill(); showView(); showTab(); render();
+  fill(); showTab(); render();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     window.addEventListener('load', () => {

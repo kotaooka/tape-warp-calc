@@ -123,17 +123,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .msgs { display: flex; flex-direction: column; gap: 6px; }
 .sub { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .figure { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
-.figure svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.figure svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+#side, #side svg { touch-action: pan-y; }
 #mech svg { max-height: 380px; }
 .figure .hd { cursor: grab; }
 .figure.dragging, .figure.dragging .hd { cursor: grabbing; }
-#side.v3d { cursor: grab; }
-#side.v3d.dragging { cursor: grabbing; }
+#side { cursor: grab; }
+#side.dragging { cursor: grabbing; }
 #side:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .outr { color: var(--muted); font-size: .8rem; }
 #plot svg { cursor: ew-resize; }
-.slider { display: flex; flex-direction: column; gap: 6px; }
-.slider input[type="range"] { width: 100%; accent-color: var(--accent); }
 .readout { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .readout div { background: var(--bg); border-radius: 6px; padding: 6px 8px; min-width: 0; }
 .readout span { display: block; font-size: .72rem; color: var(--ink2); }
@@ -149,6 +148,21 @@ table.res tr + tr { border-top: 1px solid var(--grid); }
 .judge.ok { background: var(--ok-weak); color: var(--ok); }
 .judge.ng { background: var(--ng-weak); color: var(--ng); }
 .judge.warn { background: var(--warn-weak); color: var(--warn); }
+details.fold > summary { cursor: pointer; font-size: .8rem; color: var(--ink2); width: fit-content; }
+details.fold[open] > summary { margin-bottom: 8px; }
+details.fold > .hint + .hint { margin-top: 8px; }
+details.box.fold { display: block; }
+details.box.fold > summary { width: auto; font-size: .95rem; font-weight: 700; color: var(--ink); }
+details.box.fold > summary h2 { display: inline; }
+#moreNote { display: block; font-size: .78rem; font-weight: 400; color: var(--warn); line-height: 1.5; }
+details.box.fold[open] > * + * { margin-top: 12px; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field .lab { font-size: .8rem; color: var(--ink2); }
+.fignote { margin: 0; font-size: .88rem; min-height: 1.6em; }
+@media (max-width: 599px) { header.top { position: static; } }
+.row.between { justify-content: space-between; }
+.g { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.g h3 { font-size: .85rem; margin: 0; }
 .legend { display: flex; gap: 14px; font-size: .78rem; color: var(--ink2); flex-wrap: wrap; }
 .legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; background: var(--c); }
 .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5px); }
@@ -161,10 +175,10 @@ footer a { color: inherit; }
 @media print { footer { display: none !important; } }
 @media (max-width: 760px) {
   .btn, .seg button, nav.tabs button, input[type="text"], select { min-height: 44px; }
+  details.fold > summary { min-height: 44px; line-height: 44px; }
   .btn { display: inline-flex; align-items: center; justify-content: center; }
   .brand .home { display: inline-flex; align-items: center; min-height: 44px; }
-  .slider input[type="range"] { height: 44px; }
-}
+  }
 .verdict { min-height: 76px; display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 12px 20px; align-items: center; }
 .verdict .mark { font: 700 1.05rem var(--f-ui); border-radius: 6px; padding: 10px 14px; white-space: nowrap; background: var(--bg); color: var(--muted); }
 .verdict .mark.ng { background: var(--ng-weak); color: var(--ng); }
@@ -173,7 +187,8 @@ footer a { color: inherit; }
 .kpi span { display: block; font-size: .75rem; color: var(--ink2); }
 .kpi b { font: 500 1.35rem var(--f-num); font-variant-numeric: tabular-nums; }
 .kpi small { font-size: .78rem; color: var(--muted); margin-left: 3px; }
-@media (max-width: 760px) { .verdict { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 14px; } .verdict .mark { grid-column: 1 / -1; padding: 8px 12px; } .kpi b { font-size: 1.1rem; } .verdict .kpi.wide { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .verdict { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px 12px; } .verdict .mark { grid-column: 1 / -1; padding: 8px 12px; } .kpi b { font-size: 1.1rem; } .verdict .kpi.wide { grid-column: 1 / -1; } }
+@media (max-width: 400px) { .verdict .kpi b { font-size: 1rem; } .verdict .kpi small { font-size: .72rem; } table.res .judge { display: table; margin: 2px 0 0 auto; } }
 .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
 @media (max-width: 960px) { .two { grid-template-columns: minmax(0,1fr); } }
 .parts { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); gap: 8px 10px; align-items: center; font-size: .8rem; }
@@ -182,7 +197,7 @@ footer a { color: inherit; }
 .parts input, .parts select { padding: 9px 8px; font-size: .9rem; }
 .judge.na { background: var(--bg); color: var(--muted); }
 .note-un { font-size: .78rem; color: var(--warn); margin: 0; }
-#side svg { max-height: 260px; }
+#side svg { max-height: 320px; }
 nav.tabs { display: flex; gap: 4px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
 nav.tabs button { flex: 0 0 auto; border: 0; background: none; color: var(--ink2); font: inherit; font-size: .92rem; padding: 8px 12px 10px; cursor: pointer; border-bottom: 3px solid transparent; }
@@ -251,98 +266,102 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
 <main class="wrap">
   <div id="calcPanel" class="tabpanel" role="tabpanel" aria-labelledby="tab-calc" tabindex="-1">
-  <p class="lead">Finds how much warp two flat plastic plates can each have when bonded with 3M GT7100 acrylic foam tape. Checks the stress and elongation at the tape edge from the springback of warped plates bonded flat, and whether pressing closes the gap.</p>
+  <p class="lead">Checks how much warp two plastic plates can have when bonded with 3M GT7100 tape.</p>
   <div class="box verdict" id="verdict" aria-live="polite"></div>
   <section class="panel">
     <div class="col">
       <div class="box">
-        <h2>Tape</h2>
-        <div class="fields">
-          <div class="field" style="grid-column:1/-1"><label for="tape">Product</label><select id="tape"></select></div>
-          <div class="field"><label for="cond">Test condition (peel adhesion)</label><select id="cond"></select></div>
-          <div class="field"><label for="sub">Substrate</label><select id="sub"><option value="min">Lower of both</option><option value="paint">Painted panel</option><option value="pvc">PVC panel</option></select></div>
-          <div class="field"><label for="Et">Foam modulus <b>E</b> [MPa]</label><input type="text" id="Et" inputmode="decimal"></div>
-        </div>
-        <p class="note-un">The foam modulus is not an official GT value. The default 0.4 MPa is an estimated secant modulus from the compression load of GT7112 in 3M's Japanese TDS (about 0.10 MPa at 25 % compression, 23 °C). Replace it with a measured value or one from 3M. The modulus drops over time (stress relaxation) and rises at low temperature.</p>
-      </div>
-      <div class="box">
         <h2>Application</h2>
-        <div class="seg full" id="mount" role="group" aria-label="Tape layout"><button type="button" data-v="strip" aria-pressed="true">Along the full length</button><button type="button" data-v="bolt" aria-pressed="false">Bolt at one end + tape across the other end</button></div>
+        <div class="field"><label for="tape">Tape product</label><select id="tape"></select></div>
+        <div class="seg full" id="mount" role="group" aria-label="Tape layout"><button type="button" data-v="strip" aria-pressed="true">Full length</button><button type="button" data-v="bolt" aria-pressed="false">Bolt at one end</button></div>
         <div class="fields">
           <div class="field"><label for="L" id="Llabel">Bond length <b>L</b> [mm]</label><input type="text" id="L" inputmode="decimal"></div>
           <div class="field"><label for="b">Tape width <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
         </div>
-        <div class="fields" id="boltBox" hidden>
-          <div class="field"><label for="ell">Tape length across <b>ℓ</b> [mm]</label><input type="text" id="ell" inputmode="decimal" placeholder="plate width"></div>
-          <div class="field"><label for="e">Distance from the end <b>e</b> [mm]</label><input type="text" id="e" inputmode="decimal" placeholder="0"></div>
-        </div>
-        <div class="seg full" id="support" role="group" aria-label="At the bolt" hidden><button type="button" data-v="clamp" aria-pressed="true">At the bolt: clamped (held flat by the seat)</button><button type="button" data-v="pin" aria-pressed="false">At the bolt: pinned (free to rotate)</button></div>
-        <p class="hint" id="mountHint">The tape of width b is assumed to run along the warp over the whole length L. If the tape covers the full plate width, enter the plate width as b.</p>
-        <div class="seg full" id="shape" role="group" aria-label="Warp shape"><button type="button" data-v="bow" aria-pressed="true">Bow (center lifts)</button><button type="button" data-v="end" aria-pressed="false">Curl at one end</button></div>
-        <div class="fields" id="aBox" hidden><div class="field"><label for="a">Curled length <b>a</b> [mm]</label><input type="text" id="a" inputmode="decimal"></div></div>
-        <p class="hint" id="aHint" hidden>Both plates are assumed to curl over the length a at the same end and be flat elsewhere. The warp δ is how far that end lifts from the flat part. With a = L, it is a plate measured by holding one end down and measuring the lift of the other end.</p>
-        <div class="seg full" id="press" role="group" aria-label="Pressing method"><button type="button" data-v="roller" aria-pressed="true">Roller or hand pressure</button><button type="button" data-v="platen" aria-pressed="false">Clamp between flat plates</button><button type="button" data-v="point" aria-pressed="false" hidden>Push at the tape center</button></div>
+        <div class="field" id="supportBox" hidden><span class="lab">At the bolt</span><div class="seg full" id="support" role="group" aria-label="At the bolt"><button type="button" data-v="clamp" aria-pressed="true">Clamped</button><button type="button" data-v="pin" aria-pressed="false">Free to turn (pin)</button></div></div>
+        <div class="field"><span class="lab">Pressing method</span><div class="seg full" id="press" role="group" aria-label="Pressing method"><button type="button" data-v="roller" aria-pressed="true">Roller / hand</button><button type="button" data-v="platen" aria-pressed="false">Flat plates</button><button type="button" data-v="point" aria-pressed="false" hidden>Push at center</button></div></div>
         <div class="fields" id="pBox"><div class="field"><label for="p">Application pressure [kPa]</label><input type="text" id="p" inputmode="decimal"></div></div>
         <div class="fields" id="pushBox" hidden>
           <div class="field"><label for="push">Pushing force <b>P</b></label><input type="text" id="push" inputmode="decimal"></div>
           <div class="field"><label for="pushUnit">Force unit</label><select id="pushUnit"><option value="N">N</option><option value="gf">gf</option></select></div>
         </div>
+        <details class="fold"><summary>About the layout</summary>
+        <p class="hint" id="mountHint">The tape of width b is assumed to run along the warp over the whole length L. If the tape covers the full plate width, enter the plate width as b.</p>
         <p class="hint" id="pHint">3M recommends pressing so that the tape gets about 100 kPa. Clamping between flat plates makes the plates flat, so the gap is not checked.</p>
+        </details>
       </div>
       <div class="box">
         <h2>Parts</h2>
         <div class="parts" id="parts">
           <span></span><span class="h">Part A</span><span class="h">Part B</span>
           <span class="l">Material</span><select id="A_mat" aria-label="Part A material"></select><select id="B_mat" aria-label="Part B material"></select>
-          <span class="l">Modulus [MPa]</span><input type="text" id="A_E" inputmode="decimal" aria-label="Part A modulus"><input type="text" id="B_E" inputmode="decimal" aria-label="Part B modulus">
-          <span class="l">Poisson's ratio</span><input type="text" id="A_nu" inputmode="decimal" aria-label="Part A Poisson's ratio"><input type="text" id="B_nu" inputmode="decimal" aria-label="Part B Poisson's ratio">
+          <span class="l" data-row="E">Modulus [MPa]</span><input type="text" id="A_E" data-row="E" inputmode="decimal" aria-label="Part A modulus"><input type="text" id="B_E" data-row="E" inputmode="decimal" aria-label="Part B modulus">
+          <span class="l" data-row="nu">Poisson's ratio</span><input type="text" id="A_nu" data-row="nu" inputmode="decimal" aria-label="Part A Poisson's ratio"><input type="text" id="B_nu" data-row="nu" inputmode="decimal" aria-label="Part B Poisson's ratio">
           <span class="l">Thickness [mm]</span><input type="text" id="A_t" inputmode="decimal" aria-label="Part A thickness"><input type="text" id="B_t" inputmode="decimal" aria-label="Part B thickness">
           <span class="l">Width [mm]</span><input type="text" id="A_B" inputmode="decimal" aria-label="Part A width"><input type="text" id="B_B" inputmode="decimal" aria-label="Part B width">
           <span class="l">Warp δ [mm]</span><input type="text" id="A_d" inputmode="decimal" aria-label="Part A warp"><input type="text" id="B_d" inputmode="decimal" aria-label="Part B warp">
         </div>
+        <div class="field"><span class="lab">Warp shape</span><div class="seg full" id="shape" role="group" aria-label="Warp shape"><button type="button" data-v="bow" aria-pressed="true">Bow</button><button type="button" data-v="end" aria-pressed="false">Curl at one end</button></div></div>
+        <div class="fields" id="aBox" hidden><div class="field"><label for="a">Curled length <b>a</b> [mm]</label><input type="text" id="a" inputmode="decimal"></div></div>
+        <details class="fold"><summary>How to measure warp</summary>
         <p class="hint" id="partsHint">Warp is how far the center of length L lifts when the plate lies on a surface plate (bow height). The check uses the direction where the plates touch at the center with gaps at both ends (the worst case for peeling). The direction with a gap at the center and plates warped the same way are shown for reference. Choosing a material fills in a typical modulus and Poisson's ratio at 23 °C.</p>
-        <div class="row"><button class="btn" type="button" id="example">Enter example</button><button class="btn" type="button" id="clear">Clear inputs</button></div>
+        <p class="hint" id="aHint" hidden>Both plates are assumed to curl over the length a at the same end and be flat elsewhere. The warp δ is how far that end lifts from the flat part. With a = L, it is a plate measured by holding one end down and measuring the lift of the other end.</p>
+        </details>
       </div>
-      <div class="box">
-        <h2>Allowables</h2>
+      <details class="box fold" id="more">
+        <summary><h2>More settings</h2><small id="moreNote"></small></summary>
         <div class="fields">
+          <div class="field"><label for="cond">Test condition (peel adhesion)</label><select id="cond"></select></div>
+          <div class="field"><label for="sub">Substrate</label><select id="sub"><option value="min">Lower of both</option><option value="paint">Painted panel</option><option value="pvc">PVC panel</option></select></div>
+          <div class="field"><label for="Et">Foam modulus <b>E</b> [MPa]</label><input type="text" id="Et" inputmode="decimal"></div>
+          <div class="field"><label for="sf">Peel safety factor</label><input type="text" id="sf" inputmode="decimal"></div>
           <div class="field" style="grid-column:1/-1"><label for="allow">Allowable stress</label><select id="allow"></select></div>
           <div class="field" id="sigBox"><label for="sigmaAllow">Allowable stress [kPa]</label><input type="text" id="sigmaAllow" inputmode="decimal"></div>
           <div class="field"><label for="epsAllow">Allowable strain [%] (optional)</label><input type="text" id="epsAllow" inputmode="decimal" placeholder="e.g. 50"></div>
-          <div class="field"><label for="sf">Peel safety factor</label><input type="text" id="sf" inputmode="decimal"></div>
         </div>
+        <div class="fields" id="boltBox" hidden>
+          <div class="field"><label for="ell">Tape length across <b>ℓ</b> [mm]</label><input type="text" id="ell" inputmode="decimal" placeholder="plate width"></div>
+          <div class="field"><label for="e">Distance from the end <b>e</b> [mm]</label><input type="text" id="e" inputmode="decimal" placeholder="0"></div>
+        </div>
+        <p class="note-un">The foam modulus is not an official GT value. The default 0.4 MPa is an estimated secant modulus from the compression load of GT7112 in 3M's Japanese TDS (about 0.10 MPa at 25 % compression, 23 °C). Replace it with a measured value or one from 3M. The modulus drops over time (stress relaxation) and rises at low temperature.</p>
         <p class="hint">Static load is 3M's guideline (57 cm² of tape holds 1 kg), and dynamic load is 3M's guideline for short-term forces. The springback force acts for as long as the parts stay bonded, so the default is static load. These are averages over the whole tape, and here they are compared with the maximum at the edge, so the check is on the safe side. If the stress exceeds the allowable value but the peel force and peel energy stay within their allowable values and the gap closes, the result is "△ Verify with a trial".</p>
-      </div>
+      </details>
+      <div class="row"><button class="btn" type="button" id="example">Enter example</button><button class="btn" type="button" id="clear">Clear inputs</button></div>
     </div>
 
     <div class="col">
       <div class="box">
-        <div class="row" style="justify-content:space-between">
-          <div class="row"><h2 id="viewTitle">Side view</h2><div class="seg" id="viewMode" role="group" aria-label="Figure view"><button type="button" data-v="side" aria-pressed="true">Side</button><button type="button" data-v="3d" aria-pressed="false">3D</button></div></div>
+        <h2>Shape during bonding</h2>
+        <div class="row between">
           <div class="seg" id="phase" role="group" aria-label="Bonding steps"><button type="button" data-v="0" aria-pressed="false">Before</button><button type="button" data-v="1" aria-pressed="false">Press</button><button type="button" data-v="2" aria-pressed="true">Release</button></div>
+          <button class="btn" type="button" id="play">Play</button>
         </div>
-        <div class="figure" id="side"></div>
-        <p class="hint" id="note3d" hidden>Drag to rotate, use the wheel or pinch to zoom, and double-click to reset the view (you can also select the figure and rotate it with the arrow keys). The calculation is a 1D model that assumes the plates are uniform across their width, so the 3D view is the side view extruded. It does not show warp across the width or twist.</p>
-        <div class="slider">
-          <input type="range" id="t" min="0" max="200" value="200" aria-label="Position in the bonding steps">
-          <div class="row"><button class="btn" type="button" id="play">Play bonding steps</button><span class="hint" id="scaleNote"></span></div>
-        </div>
+        <div class="figure" id="side" tabindex="0"></div>
+        <p class="fignote" id="figNote"></p>
         <div class="legend" id="sideLegend"></div>
+        <details class="fold"><summary>About this view</summary>
+        <p class="hint">Drag to rotate, Ctrl + scroll or pinch to zoom, double-click to reset (arrow keys also rotate when the figure is selected). Warp and elongation are exaggerated. Warp across the width and twist are not shown.</p>
+        <p class="hint" id="scaleNote"></p>
+        </details>
       </div>
       <div class="box">
         <h2>Checks</h2>
         <div class="msgs" id="msgs" aria-live="polite"></div>
         <div id="res"></div>
+        <details class="fold" id="refBox"><summary>Reference values</summary><div id="ref"></div></details>
         <div class="row"><button class="btn" type="button" id="copy">Copy results (for Excel)</button></div>
       </div>
-      <div class="two">
-        <div class="box"><h2>Bondable warp range</h2><div class="figure" id="region"></div>
+      <details class="box fold" id="graphs">
+        <summary><h2>Charts</h2></summary>
+        <div class="two">
+        <div class="g"><h3>Bondable warp range</h3><div class="figure" id="region"></div>
           <div class="legend"><span style="--c:var(--ok)">○ Bondable</span><span style="--c:var(--warn)">△ Verify with a trial</span><span class="dash" style="--c:var(--s1)">Same direction</span><span style="--c:var(--ng)">Entered warp</span></div>
           <p class="hint">Warp in the green area can be bonded. In the amber area, the published data cannot tell whether the tape will peel, so verify with a trial. The two warps add up, so a tighter limit on one plate allows more on the other.</p></div>
-        <div class="box"><h2>Tape elongation distribution</h2><div class="figure" id="dist"></div>
+        <div class="g"><h3>Tape elongation distribution</h3><div class="figure" id="dist"></div>
           <div class="legend"><span style="--c:var(--s1)">Elongation (+ is tension)</span><span class="dash" style="--c:var(--ng)">Elongation at allowable stress</span><span class="dash" id="epsLegend" style="--c:var(--warn)" hidden>Elongation at allowable strain</span></div>
           <p class="hint" id="distNote"></p></div>
-      </div>
+        </div>
+      </details>
     </div>
   </section>
 

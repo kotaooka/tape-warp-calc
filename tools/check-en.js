@@ -48,6 +48,8 @@ const CASES = [
   { mount: 'bolt', press: 'platen', Et: '0.002' },
   { mount: 'bolt', ell: '31', e: '-1' },
   { mount: 'bolt', e: '140' },
+  { mount: 'bolt', p: '100', A_d: '0.02', B_d: '0.01' },
+  { mount: 'bolt', press: 'point', push: '40', A_d: '0.02', B_d: '0.01', shape: 'end', a: '60' },
   { mount: 'bolt', press: 'point' },
   { mount: 'bolt', press: 'point', push: '5', pushUnit: 'gf', shape: 'end', a: '60', e: '10', b: '19' },
   { mount: 'bolt', press: 'point', push: '0.01', B_mat: 'rigid' },
@@ -64,6 +66,7 @@ async function state(page) {
       verdict: nums(document.getElementById('verdict').querySelectorAll('b').length ? [...document.getElementById('verdict').querySelectorAll('b')].map(b => b.textContent).join(' ') : ''),
       mark: document.querySelector('#verdict .mark').className,
       res: td('#res td'),
+      ref: td('#ref td'),
       live: td('#live td'),
       msgs: document.querySelectorAll('#msgs .msg').length,
       bad: [...document.querySelectorAll('main .bad')].map(e => e.id),
@@ -84,7 +87,7 @@ async function leftovers(page) {
       for (const a of ['aria-label', 'title', 'placeholder', 'alt', 'label', 'aria-valuetext']) { const v = el.getAttribute(a); if (v && ja.test(v)) out.push(`${a}=${v}`); }
     });
     document.querySelectorAll('option').forEach(o => { if (ja.test(o.textContent)) out.push(o.textContent); });
-    for (const id of ['toast', 'scaleNote', 'distNote', 'partsHint', 'viewTitle', 'play']) { const el = document.getElementById(id); if (el && ja.test(el.textContent)) out.push(`#${id}: ${el.textContent}`); }
+    for (const id of ['toast', 'scaleNote', 'distNote', 'partsHint', 'play']) { const el = document.getElementById(id); if (el && ja.test(el.textContent)) out.push(`#${id}: ${el.textContent}`); }
     if (ja.test(document.title)) out.push(document.title);
     return out;
   }, JA.source);
@@ -103,8 +106,9 @@ async function leftovers(page) {
     page.on('pageerror', e => errors.push(`${url}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error') errors.push(`${url}: ${m.text()}`); });
     await page.goto(base);
-    await page.evaluate(([k, v, t]) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('tape-warp-calc-tab', JSON.stringify(t)); localStorage.setItem('tape-warp-calc-view', JSON.stringify('side')); }, [KEY, st, tab]);
+    await page.evaluate(([k, v, t]) => { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('tape-warp-calc-tab', JSON.stringify(t)); }, [KEY, st, tab]);
     await page.goto(base + url);
+    await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
     return page;
   };
   let compared = 0;
@@ -114,16 +118,18 @@ async function leftovers(page) {
     const a = await state(ja), b = await state(en);
     if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`数値が違う ${JSON.stringify(c)}\n  ja ${JSON.stringify(a)}\n  en ${JSON.stringify(b)}`);
     compared++;
+    for (const p of ['0', '1', '2']) {
+      const notes = [];
+      for (const pg of [ja, en]) { await pg.click(`#phase button[data-v="${p}"]`); notes.push(await pg.evaluate(() => document.getElementById('figNote').textContent)); }
+      const nums = notes.map(s => JSON.stringify(s.replace(/,/g, '').match(/\d+(\.\d+)?(e[-+]?\d+)?/g) || []));
+      if (nums[0] !== nums[1] || /\de-/.test(notes.join(' '))) problems.push(`図の下の文が違うか、端数が出ている ${JSON.stringify(c)} ${p}: ${notes.join(' | ')}`);
+    }
     for (const tab of ['calc', 'explain']) {
       if (tab === 'explain') await en.click('#tab-explain');
-      for (const v of ['side', '3d']) {
-        if (tab === 'calc') { await en.click(`#viewMode button[data-v="${v}"]`); }
-        for (const p of ['0', '1', '2']) {
-          if (tab === 'calc') await en.click(`#phase button[data-v="${p}"]`);
-          const left = await leftovers(en);
-          if (left.length) problems.push(`英語版に日本語が残る ${JSON.stringify(c)} ${tab} ${v} ${p}: ${left.join(' | ')}`);
-          if (tab === 'explain') break;
-        }
+      for (const p of ['0', '1', '2']) {
+        if (tab === 'calc') await en.click(`#phase button[data-v="${p}"]`);
+        const left = await leftovers(en);
+        if (left.length) problems.push(`英語版に日本語が残る ${JSON.stringify(c)} ${tab} ${p}: ${left.join(' | ')}`);
         if (tab === 'explain') break;
       }
     }
@@ -142,7 +148,7 @@ async function leftovers(page) {
     }
     await en.click('#example');
   }
-  const clicks = ['#shape button[data-v="end"]', '#press button[data-v="platen"]', '#mount button[data-v="bolt"]', '#press button[data-v="point"]', '#support button[data-v="pin"]', '#viewMode button[data-v="3d"]', '#support button[data-v="clamp"]', '#mount button[data-v="strip"]', '#viewMode button[data-v="3d"]', '#play', '#play', '#copy', '#shape button[data-v="bow"]', '#press button[data-v="roller"]', '#viewMode button[data-v="side"]', '#example', '#clear', '#copy', '#tab-explain', '#tab-calc', '#themeBtn', '#themeBtn', '#themeBtn'];
+  const clicks = ['#shape button[data-v="end"]', '#press button[data-v="platen"]', '#mount button[data-v="bolt"]', '#press button[data-v="point"]', '#support button[data-v="pin"]', '#support button[data-v="clamp"]', '#mount button[data-v="strip"]', '#play', '#play', '#copy', '#shape button[data-v="bow"]', '#press button[data-v="roller"]', '#example', '#clear', '#copy', '#tab-explain', '#tab-calc', '#themeBtn', '#themeBtn', '#themeBtn'];
   for (const b of clicks) {
     await en.click(b);
     const left = await leftovers(en);
@@ -151,6 +157,12 @@ async function leftovers(page) {
   const link = await en.evaluate(() => { const a = document.querySelector('a.lang'); return [a.getAttribute('href'), a.textContent, document.querySelector('a.home').getAttribute('href'), document.documentElement.lang]; });
   if (link[0] !== '../' || link[1] !== '日本語' || link[2] !== 'https://kotaooka.github.io/qc-workbench/en/' || link[3] !== 'en') problems.push('言語のリンクが違う: ' + link);
   const ja = await open('', null);
+  await ja.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = false; }));
+  const isOpen = () => ja.evaluate(() => document.getElementById('more').open);
+  await ja.evaluate(() => { const el = document.getElementById('sf'); el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  if (await isOpen()) problems.push('入力の途中で「詳しい設定」が開く');
+  await ja.evaluate(() => document.getElementById('sf').dispatchEvent(new Event('change', { bubbles: true })));
+  if (!await isOpen()) problems.push('誤った値があるのに「詳しい設定」が開かない');
   const jlink = await ja.evaluate(() => { const a = document.querySelector('a.lang'); return [a.getAttribute('href'), a.textContent, a.getAttribute('hreflang')]; });
   if (jlink.join() !== 'en/,English,en') problems.push('日本語版の言語のリンクが違う: ' + jlink);
   await browser.close();

@@ -68,7 +68,7 @@ async function state(page) {
       res: td('#res td'),
       ref: td('#ref td'),
       live: td('#live td'),
-      msgs: document.querySelectorAll('#msgs .msg').length,
+      msgs: document.querySelectorAll('#msgs .msg, #msgs p').length,
       bad: [...document.querySelectorAll('main .bad')].map(e => e.id),
       region: !!document.querySelector('#region svg'),
       paths: document.querySelectorAll('#dist polyline, #region polygon').length
@@ -77,6 +77,7 @@ async function state(page) {
 }
 
 async function leftovers(page) {
+  await page.evaluate(() => document.querySelectorAll('#msgs details').forEach(d => { d.open = true; }));
   return page.evaluate(re => {
     const ja = new RegExp(re);
     const out = [];
@@ -158,6 +159,17 @@ async function leftovers(page) {
   if (link[0] !== '../' || link[1] !== '日本語' || link[2] !== 'https://kotaooka.github.io/qc-workbench/en/' || link[3] !== 'en') problems.push('言語のリンクが違う: ' + link);
   const ja = await open('', null);
   await ja.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = false; }));
+  await ja.click('#mount button[data-v="bolt"]');
+  await ja.click('#press button[data-v="point"]');
+  const noteOpen = () => ja.evaluate(() => document.querySelector('#msgs details').open);
+  for (const [v, want] of [['10', true], ['11', false]]) {
+    await ja.fill('#push', v);
+    await ja.click('#msgs summary');
+    if (await noteOpen() !== want) problems.push(`値を入れた直後に注意を押しても${want ? '開か' : '閉じ'}ない`);
+  }
+  await ja.click('#msgs summary');
+  await ja.fill('#push', '12');
+  if (!await noteOpen()) problems.push('値を変えると、開いた注意が閉じる');
   const isOpen = () => ja.evaluate(() => document.getElementById('more').open);
   await ja.evaluate(() => { const el = document.getElementById('sf'); el.value = '0'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   if (await isOpen()) problems.push('入力の途中で「詳しい設定」が開く');

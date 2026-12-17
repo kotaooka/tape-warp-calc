@@ -12,7 +12,7 @@ js/i18n.js             画面の文を <html lang> に合わせて訳す I18N.t(
 js/i18n-en.js          英語の辞書（window.I18N_EN）。tools/make-en.js が作る（手で直さない）
 js/tape-data.js        GT7100 の品番・厚さ・180° 剥離・せん断の表、樹脂の代表値、許容応力の選択肢。Node でも読み込み可
 js/warp.js             計算（曲げ剛性、2 枚の梁を Winkler 床でつないだ戻りの解、隙間、判定と上限、例の値）。Node でも読み込み可
-js/app.js              画面処理（入力、判定の表、横から見た図と再生、許容域の図、伸びの分布、テーマ、入力の保存、Service Worker の登録）
+js/app.js              画面処理（入力、判定の表、立体の図と再生、許容域の図、伸びの分布、テーマ、入力の保存、Service Worker の登録）
 sw.js                  オフライン用のキャッシュ処理（Service Worker）
 manifest.webmanifest   アプリとして追加するための設定
 og.png / og-en.png     SNS 共有用の画像（tools/make_og.py で作る。英語は --en）

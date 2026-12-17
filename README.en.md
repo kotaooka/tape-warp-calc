@@ -22,7 +22,7 @@ It checks the stress, elongation, and peel energy at the tape edge from the spri
 </p>
 
 <p>
-<img src="docs/screenshots/en-main.png" width="800" alt="Screen: the overall verdict, inputs, side view after release, and the table of checks">
+<img src="docs/screenshots/en-main.png" width="800" alt="Screen: the overall verdict, inputs, 3D view after release, and the table of checks">
 </p>
 
 </div>
@@ -34,10 +34,10 @@ It checks the stress, elongation, and peel energy at the tape edge from the spri
 - Once opened, it **works offline**. You can also add it to your phone or PC as an app.
 
 <p>
-<img src="docs/screenshots/en-before.png" width="480" alt="Side view (before bonding)">
-<img src="docs/screenshots/en-end.png" width="480" alt="Side view (curl at one end, after release)">
+<img src="docs/screenshots/en-before.png" width="480" alt="3D view (before bonding)">
+<img src="docs/screenshots/en-end.png" width="480" alt="3D view (curl at one end, after release)">
 <img src="docs/screenshots/en-3d.png" width="480" alt="3D view (after release)">
-<img src="docs/screenshots/en-bolt.png" width="480" alt="Side view (bolt at one end + tape across the other end, before bonding)">
+<img src="docs/screenshots/en-bolt.png" width="480" alt="3D view (bolt at one end + tape across the other end, before bonding)">
 <img src="docs/screenshots/en-explain.png" width="480" alt="Guide tab (figures and formulas)">
 <img src="docs/screenshots/en-mobile.png" width="200" alt="Phone screen (dark)">
 </p>
@@ -50,6 +50,8 @@ When a warped plate is pressed flat and bonded with double-sided tape, it tries 
 
 ### Inputs
 
+The inputs used most are under "Application" and "Parts". Open "More settings" for the test condition, substrate, foam modulus, allowables, length across ℓ, and distance from the end e.
+
 - **Tape**: product (12 types from GT7102 to GT7140; thicknesses from the TDS), the test condition for the 180° peel adhesion (initial, normal, high temperature 80 °C, heat aging, warm water) and substrate (painted panel, PVC panel, or the lower of the two), and the foam modulus
 - **Application**: tape layout (along the full length, or a bolt at one end + tape across the other end), bond length L (along the warp; from the bolt to the end for the bolt layout), tape width b, warp shape (bow, or curl at one end with the curled length a), and the pressing method (roller or hand pressure, or clamping between flat plates) with the application pressure. For the bolt layout, also the tape length across ℓ (blank for the plate width), the distance e from the end to the tape, and the bolt condition (clamped or pinned). For the bolt layout, "Push at the tape center" is also available as a pressing method, with the pushing force P (N or gf)
 - **Parts A and B**: material (typical values for PP, ABS, PC, PMMA, PC/ABS, PA6, POM, PS, PVC, and PBT, custom, or rigid), modulus and Poisson's ratio, thickness, width, and warp δ (for a bow, how far the center of length L lifts when the plate lies on a surface plate; for a curl, how far the curled end lifts from the flat part)
@@ -57,10 +59,10 @@ When a warped plate is pressed flat and bonded with double-sided tape, it tries 
 
 ### Outputs
 
-- Overall result in three levels: ○ Bondable (edge stress and strain within their allowable values) / △ Verify with a trial (stress or strain exceeds its allowable value, but the peel force and peel energy do not) / ✕ May peel (peel force or peel energy exceeds its allowable value) or ✕ Gap does not close. The safe limit S and the peel limit S<sub>peel</sub> on the total warp (A + B), the limit for each plate when split equally, and the check that sets the limit. When a limit or the gap closable by pressing exceeds the model range (L/100 of total warp, or a/50 for the one-end curl), the tool shows "○ mm or more (outside model range)" instead of a number
-- Table of checks: edge stress and edge strain (elongation; exceeding gives △), peel force (total edge tension divided by the tape width; the total in N is also shown), peel energy, and gap (exceeding gives ✕). For reference, the direction with a gap at the center (for a bow) and plates warped the same way
+- Overall result in three levels: ○ Bondable (edge stress and strain within their allowable values) / △ Verify with a trial (stress or strain exceeds its allowable value, but the peel force and peel energy do not) / ✕ May peel (peel force or peel energy exceeds its allowable value) or ✕ Gap does not close. Also shows the safe limit S and the peel limit S<sub>peel</sub> on the total warp (A + B). When a limit or the gap closable by pressing exceeds the model range (L/100 of total warp, or a/50 for the one-end curl), the tool shows "○ mm or more (outside model range)" instead of a number
+- Table of checks: edge stress and edge strain (elongation; exceeding gives △), peel force (total edge tension divided by the tape width; the total in N is in the copied results), peel energy, and gap (exceeding gives ✕). When no allowable strain is entered, the edge strain is under "Reference values". For reference, the direction with a gap at the center (for a bow) and plates warped the same way
 - When pushing at the tape center in the bolt layout: whether the pushing force closes the gap, and for reference, the force needed to close the entered warp and the force needed to close the warp limit set by stress and peel (with the plate width, thickness, and distance from the bolt fixed: how much warp can be bonded, and how hard to push)
-- Side view: move through before bonding → pressing → release with the slider, the buttons, or playback. Warp and elongation are exaggerated, and tape over the allowable stress is shown in the caution color. For the bolted layout, the pressing view shows the plate shape when only the tape area is pressed, together with the pressing tool (flat when clamping between flat plates). If the force is enough, it shows the moment the gap just closes; if not, the gap that remains. Switching to "3D" shows the plate and tape widths in 3D; drag to rotate, and use the wheel or pinch to zoom (the calculation is a 1D model that is uniform across the width, so it does not show warp across the width or twist)
+- 3D view: move through before bonding → pressing → release with the buttons or playback. Drag to rotate, and use the wheel or pinch to zoom. Warp and elongation are exaggerated, and tape over the allowable stress is shown in the caution color. For the bolted layout, the pressing view shows the plate shape when only the tape area is pressed, together with the pressing tool (flat when clamping between flat plates). If the force is enough, it shows the moment the gap just closes; if not, the gap that remains. The calculation is a 1D model that is uniform across the width, so warp across the width and twist are not shown
 - Chart of the bondable warp range (δA on the horizontal axis, δB on the vertical axis) with the point for the entered warp
 - Distribution of the tape elongation along the length, with lines for the allowables
 - Copy results (tab-separated for Excel)

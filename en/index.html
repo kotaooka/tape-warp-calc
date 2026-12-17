@@ -123,7 +123,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .msgs { display: flex; flex-direction: column; gap: 6px; }
 .sub { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .figure { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
-.figure svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.figure svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+#side, #side svg { touch-action: pan-y; }
 #mech svg { max-height: 380px; }
 .figure .hd { cursor: grab; }
 .figure.dragging, .figure.dragging .hd { cursor: grabbing; }
@@ -152,6 +153,8 @@ details.fold[open] > summary { margin-bottom: 8px; }
 details.fold > .hint + .hint { margin-top: 8px; }
 details.box.fold { display: block; }
 details.box.fold > summary { width: auto; font-size: .95rem; font-weight: 700; color: var(--ink); }
+details.box.fold > summary h2 { display: inline; }
+#moreNote { display: block; font-size: .78rem; font-weight: 400; color: var(--warn); line-height: 1.5; }
 details.box.fold[open] > * + * { margin-top: 12px; }
 summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field .lab { font-size: .8rem; color: var(--ink2); }
@@ -159,7 +162,7 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 599px) { header.top { position: static; } }
 .row.between { justify-content: space-between; }
 .g { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.g h2 { font-size: .85rem; margin: 0; }
+.g h3 { font-size: .85rem; margin: 0; }
 .legend { display: flex; gap: 14px; font-size: .78rem; color: var(--ink2); flex-wrap: wrap; }
 .legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; background: var(--c); }
 .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5px); }
@@ -185,6 +188,7 @@ footer a { color: inherit; }
 .kpi b { font: 500 1.35rem var(--f-num); font-variant-numeric: tabular-nums; }
 .kpi small { font-size: .78rem; color: var(--muted); margin-left: 3px; }
 @media (max-width: 760px) { .verdict { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px 12px; } .verdict .mark { grid-column: 1 / -1; padding: 8px 12px; } .kpi b { font-size: 1.1rem; } .verdict .kpi.wide { grid-column: 1 / -1; } }
+@media (max-width: 400px) { .verdict .kpi b { font-size: 1rem; } .verdict .kpi small { font-size: .72rem; } table.res .judge { display: table; margin: 2px 0 0 auto; } }
 .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
 @media (max-width: 960px) { .two { grid-template-columns: minmax(0,1fr); } }
 .parts { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); gap: 8px 10px; align-items: center; font-size: .8rem; }
@@ -275,7 +279,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
           <div class="field"><label for="b">Tape width <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
         </div>
         <div class="field" id="supportBox" hidden><span class="lab">At the bolt</span><div class="seg full" id="support" role="group" aria-label="At the bolt"><button type="button" data-v="clamp" aria-pressed="true">Clamped</button><button type="button" data-v="pin" aria-pressed="false">Free to turn (pin)</button></div></div>
-        <div class="field"><span class="lab">Pressing method</span><div class="seg full" id="press" role="group" aria-label="Pressing method"><button type="button" data-v="roller" aria-pressed="true">Roller</button><button type="button" data-v="platen" aria-pressed="false">Flat plates</button><button type="button" data-v="point" aria-pressed="false" hidden>Push at center</button></div></div>
+        <div class="field"><span class="lab">Pressing method</span><div class="seg full" id="press" role="group" aria-label="Pressing method"><button type="button" data-v="roller" aria-pressed="true">Roller / hand</button><button type="button" data-v="platen" aria-pressed="false">Flat plates</button><button type="button" data-v="point" aria-pressed="false" hidden>Push at center</button></div></div>
         <div class="fields" id="pBox"><div class="field"><label for="p">Application pressure [kPa]</label><input type="text" id="p" inputmode="decimal"></div></div>
         <div class="fields" id="pushBox" hidden>
           <div class="field"><label for="push">Pushing force <b>P</b></label><input type="text" id="push" inputmode="decimal"></div>
@@ -305,7 +309,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         </details>
       </div>
       <details class="box fold" id="more">
-        <summary>More settings</summary>
+        <summary><h2>More settings</h2><small id="moreNote"></small></summary>
         <div class="fields">
           <div class="field"><label for="cond">Test condition (peel adhesion)</label><select id="cond"></select></div>
           <div class="field"><label for="sub">Substrate</label><select id="sub"><option value="min">Lower of both</option><option value="paint">Painted panel</option><option value="pvc">PVC panel</option></select></div>
@@ -327,6 +331,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
     <div class="col">
       <div class="box">
+        <h2>Shape during bonding</h2>
         <div class="row between">
           <div class="seg" id="phase" role="group" aria-label="Bonding steps"><button type="button" data-v="0" aria-pressed="false">Before</button><button type="button" data-v="1" aria-pressed="false">Press</button><button type="button" data-v="2" aria-pressed="true">Release</button></div>
           <button class="btn" type="button" id="play">Play</button>
@@ -335,7 +340,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         <p class="fignote" id="figNote"></p>
         <div class="legend" id="sideLegend"></div>
         <details class="fold"><summary>About this view</summary>
-        <p class="hint">Drag to rotate, scroll or pinch to zoom, double-click to reset (arrow keys also rotate when the figure is selected). Warp and elongation are exaggerated. Warp across the width and twist are not shown.</p>
+        <p class="hint">Drag to rotate, Ctrl + scroll or pinch to zoom, double-click to reset (arrow keys also rotate when the figure is selected). Warp and elongation are exaggerated. Warp across the width and twist are not shown.</p>
         <p class="hint" id="scaleNote"></p>
         </details>
       </div>
@@ -347,12 +352,12 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         <div class="row"><button class="btn" type="button" id="copy">Copy results (for Excel)</button></div>
       </div>
       <details class="box fold" id="graphs">
-        <summary>Charts</summary>
+        <summary><h2>Charts</h2></summary>
         <div class="two">
-        <div class="g"><h2>Bondable warp range</h2><div class="figure" id="region"></div>
+        <div class="g"><h3>Bondable warp range</h3><div class="figure" id="region"></div>
           <div class="legend"><span style="--c:var(--ok)">○ Bondable</span><span style="--c:var(--warn)">△ Verify with a trial</span><span class="dash" style="--c:var(--s1)">Same direction</span><span style="--c:var(--ng)">Entered warp</span></div>
           <p class="hint">Warp in the green area can be bonded. In the amber area, the published data cannot tell whether the tape will peel, so verify with a trial. The two warps add up, so a tighter limit on one plate allows more on the other.</p></div>
-        <div class="g"><h2>Tape elongation distribution</h2><div class="figure" id="dist"></div>
+        <div class="g"><h3>Tape elongation distribution</h3><div class="figure" id="dist"></div>
           <div class="legend"><span style="--c:var(--s1)">Elongation (+ is tension)</span><span class="dash" style="--c:var(--ng)">Elongation at allowable stress</span><span class="dash" id="epsLegend" style="--c:var(--warn)" hidden>Elongation at allowable strain</span></div>
           <p class="hint" id="distNote"></p></div>
         </div>

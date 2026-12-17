@@ -122,7 +122,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .msgs { display: flex; flex-direction: column; gap: 6px; }
 .sub { border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .figure { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
-.figure svg { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.figure svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
+#side, #side svg { touch-action: pan-y; }
 #mech svg { max-height: 380px; }
 .figure .hd { cursor: grab; }
 .figure.dragging, .figure.dragging .hd { cursor: grabbing; }
@@ -151,6 +152,8 @@ details.fold[open] > summary { margin-bottom: 8px; }
 details.fold > .hint + .hint { margin-top: 8px; }
 details.box.fold { display: block; }
 details.box.fold > summary { width: auto; font-size: .95rem; font-weight: 700; color: var(--ink); }
+details.box.fold > summary h2 { display: inline; }
+#moreNote { display: block; font-size: .78rem; font-weight: 400; color: var(--warn); line-height: 1.5; }
 details.box.fold[open] > * + * { margin-top: 12px; }
 summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field .lab { font-size: .8rem; color: var(--ink2); }
@@ -158,7 +161,7 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 599px) { header.top { position: static; } }
 .row.between { justify-content: space-between; }
 .g { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.g h2 { font-size: .85rem; margin: 0; }
+.g h3 { font-size: .85rem; margin: 0; }
 .legend { display: flex; gap: 14px; font-size: .78rem; color: var(--ink2); flex-wrap: wrap; }
 .legend span::before { content: ""; display: inline-block; width: 12px; height: 3px; margin-right: 5px; vertical-align: 3px; background: var(--c); }
 .legend span.dash::before { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5px); }
@@ -184,6 +187,7 @@ footer a { color: inherit; }
 .kpi b { font: 500 1.35rem var(--f-num); font-variant-numeric: tabular-nums; }
 .kpi small { font-size: .78rem; color: var(--muted); margin-left: 3px; }
 @media (max-width: 760px) { .verdict { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px 12px; } .verdict .mark { grid-column: 1 / -1; padding: 8px 12px; } .kpi b { font-size: 1.1rem; } .verdict .kpi.wide { grid-column: 1 / -1; } }
+@media (max-width: 400px) { .verdict .kpi b { font-size: 1rem; } .verdict .kpi small { font-size: .72rem; } table.res .judge { display: table; margin: 2px 0 0 auto; } }
 .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
 @media (max-width: 960px) { .two { grid-template-columns: minmax(0,1fr); } }
 .parts { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); gap: 8px 10px; align-items: center; font-size: .8rem; }
@@ -274,7 +278,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
           <div class="field"><label for="b">テープ幅 <b>b</b> [mm]</label><input type="text" id="b" inputmode="decimal"></div>
         </div>
         <div class="field" id="supportBox" hidden><span class="lab">ボルトの所</span><div class="seg full" id="support" role="group" aria-label="ボルトの所"><button type="button" data-v="clamp" aria-pressed="true">固定</button><button type="button" data-v="pin" aria-pressed="false">回れる（ピン）</button></div></div>
-        <div class="field"><span class="lab">圧着の方法</span><div class="seg full" id="press" role="group" aria-label="圧着の方法"><button type="button" data-v="roller" aria-pressed="true">ローラー</button><button type="button" data-v="platen" aria-pressed="false">平板で挟む</button><button type="button" data-v="point" aria-pressed="false" hidden>中央を押す</button></div></div>
+        <div class="field"><span class="lab">圧着の方法</span><div class="seg full" id="press" role="group" aria-label="圧着の方法"><button type="button" data-v="roller" aria-pressed="true">ローラー・手</button><button type="button" data-v="platen" aria-pressed="false">平板で挟む</button><button type="button" data-v="point" aria-pressed="false" hidden>中央を押す</button></div></div>
         <div class="fields" id="pBox"><div class="field"><label for="p">圧着圧力 [kPa]</label><input type="text" id="p" inputmode="decimal"></div></div>
         <div class="fields" id="pushBox" hidden>
           <div class="field"><label for="push">押す力 <b>P</b></label><input type="text" id="push" inputmode="decimal"></div>
@@ -304,7 +308,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         </details>
       </div>
       <details class="box fold" id="more">
-        <summary>詳しい設定</summary>
+        <summary><h2>詳しい設定</h2><small id="moreNote"></small></summary>
         <div class="fields">
           <div class="field"><label for="cond">試験条件（剥離強さ）</label><select id="cond"></select></div>
           <div class="field"><label for="sub">被着体</label><select id="sub"><option value="min">低い方</option><option value="paint">塗装板</option><option value="pvc">PVC板</option></select></div>
@@ -326,6 +330,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
 
     <div class="col">
       <div class="box">
+        <h2>貼るときの形</h2>
         <div class="row between">
           <div class="seg" id="phase" role="group" aria-label="貼る流れ"><button type="button" data-v="0" aria-pressed="false">貼る前</button><button type="button" data-v="1" aria-pressed="false">圧着</button><button type="button" data-v="2" aria-pressed="true">離したあと</button></div>
           <button class="btn" type="button" id="play">動かす</button>
@@ -334,7 +339,7 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         <p class="fignote" id="figNote"></p>
         <div class="legend" id="sideLegend"></div>
         <details class="fold"><summary>図の見方</summary>
-        <p class="hint">ドラッグで回す・ホイールやピンチで拡大・ダブルクリックで元の向き（図を選んで矢印キーでも回せます）。反りと伸びは大きく描いています。幅の向きの反りやねじれは表しません。</p>
+        <p class="hint">ドラッグで回す・Ctrl＋ホイールやピンチで拡大・ダブルクリックで元の向き（図を選んで矢印キーでも回せます）。反りと伸びは大きく描いています。幅の向きの反りやねじれは表しません。</p>
         <p class="hint" id="scaleNote"></p>
         </details>
       </div>
@@ -346,12 +351,12 @@ table.live tr.key td, table.live tr.key .f { color: var(--accent); font-weight: 
         <div class="row"><button class="btn" type="button" id="copy">結果をコピー（Excel用）</button></div>
       </div>
       <details class="box fold" id="graphs">
-        <summary>グラフ</summary>
+        <summary><h2>グラフ</h2></summary>
         <div class="two">
-        <div class="g"><h2>貼れる反りの範囲</h2><div class="figure" id="region"></div>
+        <div class="g"><h3>貼れる反りの範囲</h3><div class="figure" id="region"></div>
           <div class="legend"><span style="--c:var(--ok)">○ 貼れる</span><span style="--c:var(--warn)">△ 試作で確かめる</span><span class="dash" style="--c:var(--s1)">同じ向き</span><span style="--c:var(--ng)">入れた反り</span></div>
           <p class="hint">緑の範囲なら貼れます。注意の色の範囲は、公開データでは剥がれるかを決められないので、試作で確かめてください。2枚の反りは合計で効くので、片方を厳しくすれば、もう片方を緩められます。</p></div>
-        <div class="g"><h2>テープの伸びの分布</h2><div class="figure" id="dist"></div>
+        <div class="g"><h3>テープの伸びの分布</h3><div class="figure" id="dist"></div>
           <div class="legend"><span style="--c:var(--s1)">伸び（+が引張）</span><span class="dash" style="--c:var(--ng)">許容応力の伸び</span><span class="dash" id="epsLegend" style="--c:var(--warn)" hidden>許容ひずみの伸び</span></div>
           <p class="hint" id="distNote"></p></div>
         </div>

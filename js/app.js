@@ -15,7 +15,7 @@
     return loc(v, { minimumFractionDigits: Math.min(dec, 6), maximumFractionDigits: Math.min(dec, 6) });
   };
   const plain = v => Number.isFinite(v) ? loc(v, { maximumFractionDigits: 6 }) : '―';
-  const times = r => r >= 100 ? t('100倍超') : r > 0 && r < 0.01 ? t('0.01倍未満') : t('{0}倍', sig(r, 2));
+  const times = r => r >= 100 ? t('100倍超') : r > 0 && r < 0.01 ? t('<0.01倍') : t('{0}倍', sig(r, 2));
   function toast(m) { const el = $('toast'); el.textContent = m; el.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { el.hidden = true; }, 2200); }
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const KEY = 'tape-warp-calc-inputs';
@@ -71,7 +71,7 @@
     $('pHint').textContent = pin && st.press !== 'platen'
       ? t('ピンでは、板がボルトの所で回って隙間が閉じるとみなすので、押す力や圧力は計算に使いません。貼るときは、3Mが勧める約100kPaがテープに掛かるように押してください。')
       : st.press === 'point'
-      ? t('部品Aの側から、テープの帯の中央を、帯の横の長さℓ全体に当たる道具で押し、部品Bは動かないとみなします。その力で隙間が閉じるかを判定し、閉じるのに要る力も出します。押す道具が板の端まで覆うときは、ローラー・手で圧着を選んでください。')
+      ? t('部品Aの側から、テープの帯の中央を、帯の横の長さℓ全体に当たる道具で押し、部品Bは動かないとみなします。その力で隙間が閉じるかを判定し、閉じるのに要る力も出します。押す道具が板の端まで覆うときは、ローラー・手を選んでください。')
       : t('3Mはテープに約100kPaが掛かるように押すことを勧めています。平板で挟むと板は平らになるので、隙間の判定はしません。');
     ['E', 'nu'].forEach(k => document.querySelectorAll(`[data-row="${k}"]`).forEach(el => { el.hidden = st.A_mat !== 'custom' && st.B_mat !== 'custom'; }));
     $('sigBox').hidden = st.allow !== 'custom';
@@ -110,7 +110,7 @@
       st[id] = e.target.value;
       if (/^[AB]_mat$/.test(id)) syncMat(id[0]);
       if (id === 'allow' || /^[AB]_mat$/.test(id)) syncControls();
-      store.set(KEY, st); render();
+      store.set(KEY, st); render(e.type !== 'input');
     }
   };
   document.querySelectorAll('main input[type="text"], main select').forEach(el => { el.addEventListener('input', onInput); el.addEventListener('change', onInput); });
@@ -125,7 +125,7 @@
     store.set(KEY, st); fill(); render();
   });
 
-  let res = null, ph = 2, raf = 0;
+  let res = null, ph = 2, raf = 0, openBad = true;
   const FIELD_OF = k => k.replace('.', '_');
   const SOFT = 4;
   const BAD_TEXT = {
@@ -138,10 +138,10 @@
     const v = $('verdict');
     if (res.error) { v.innerHTML = `<div class="mark">${esc(t('― 計算できません'))}</div><div class="kpi wide" style="grid-column:2/-1"><span>${esc(t(res.error))}</span></div>`; return; }
     const kpi = (label, val, unit, extra = '') => `<div class="kpi"><span>${esc(label)}</span><b>${esc(val)}</b><small>${esc(unit)}</small>${extra}</div>`;
-    const limit = (label, out, v) => kpi(label, sig(out ? res.range : v), out ? t('mm 超') : 'mm');
+    const limit = (label, out, v) => kpi(label, sig(out ? res.range : v), out ? t('mm 超') : 'mm', out ? `<small class="outr">${esc(t('（式の範囲外）'))}</small>` : '');
     const MARK = { ok: ['ok', '○ 貼れます'], try: ['warn', '△ 試作で確かめる'], peel: ['ng', '✕ 剥がれるおそれ'], gap: ['ng', '✕ 隙間が閉じない'] }[res.level];
     v.innerHTML = `<div class="mark ${MARK[0]}">${esc(t(MARK[1]))}</div>
-      ${kpi(t('入れた反りの合計'), plain(+res.dsum.toPrecision(12)), 'mm')}
+      ${kpi(t('入れた反りの合計'), plain(+res.dsum.toPrecision(4)), 'mm')}
       ${limit(t('安全の上限'), res.out.S, res.S)}
       ${limit(t('剥がれの上限'), res.out.Speel, res.Speel)}`;
   }
@@ -151,8 +151,8 @@
     document.querySelectorAll('main input.bad, main select.bad').forEach(el => { el.classList.remove('bad'); el.removeAttribute('aria-invalid'); });
     const msgs = [];
     if (res.error) {
-      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) { const d = el.closest('details'); if (d) d.open = true; el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); } });
-      const BT = st.mount === 'bolt' ? { ...BAD_TEXT, L: 'ボルトから端まで', b: 'テープ幅（正の値）' } : BAD_TEXT;
+      (res.bad || []).forEach(k => { const el = $(FIELD_OF(k)); if (el) { const d = el.closest('details'); if (d && openBad) d.open = true; el.classList.add('bad'); el.setAttribute('aria-invalid', 'true'); } });
+      const BT = st.mount === 'bolt' ? { ...BAD_TEXT, L: 'ボルトから端まで', b: 'テープ幅（正の値で、L以下）' } : BAD_TEXT;
       const list = (res.bad || []).map(k => BT[k] ? t(BT[k]) : k);
       msgs.push(`<div class="msg err">× ${esc(list.length ? t('{0}（{1}）', t(res.error), [...new Set(list)].join(t('、'))) : t(res.error))}</div>`);
       $('msgs').innerHTML = msgs.join(''); $('res').innerHTML = ''; $('ref').innerHTML = ''; $('refBox').hidden = true; copyRows = [];
@@ -172,8 +172,8 @@
     if (res.pressSag > res.h) msgs.push(`<div class="msg warn">! ${esc(t('押すと板の中ほどが約{0}mm近づき、テープの厚さ{1}mmを超えるので、テープの所が閉じる前に板どうしが当たります。実際は要る力が増え、隙間が閉じないことがあります。', sig(res.pressSag, 2), plain(res.h)))}</div>`);
     if (res.freeSag > res.h) msgs.push(`<div class="msg warn">! ${esc(t('離したあと、板の中ほどが約{0}mm近づき、テープの厚さ{1}mmを超えるので、板どうしが当たります。当たる力は計算に入れていないので、判定は目安として見てください。', sig(res.freeSag, 2), plain(res.h)))}</div>`);
     if ((res.A.rigid || res.B.rigid) && res.h < 1.1) msgs.push(`<div class="msg info">${esc(t('3Mは、金属やガラスのような曲がりにくい材料どうしを貼るときは厚さ1.1mm以上のテープを勧めています。相手を剛体とみなすときの目安にしてください。'))}</div>`);
-    if (res.level === 'try') msgs.push(`<div class="msg warn">△ ${esc(t('端の応力かひずみは目安を超えますが、剥がれる強さには達しません。実物を貼り、使う温度に置いて確かめてください。'))}</div>`);
-    if (res.level === 'gap') msgs.push(`<div class="msg err">✕ ${esc(res.closure === 0 ? t('押すのは部品Aですが、剛体で曲がらないので隙間が閉じません。曲がる方を部品Aにするか、ローラー・手で圧着を選んでください。') : t('圧着で隙間が閉じないので、平らに貼れません。圧着の力を上げるか、反りを小さくしてください。'))}</div>`);
+    if (res.level === 'try') msgs.push(`<div class="msg warn">△ ${esc(t('端の応力かひずみが目安を超えます。剥離の力は許容以下ですが、剥がれないとは言い切れないので、実物を貼り、使う温度に置いて確かめてください。'))}</div>`);
+    if (res.level === 'gap') msgs.push(`<div class="msg err">✕ ${esc(res.closure === 0 ? t('押すのは部品Aですが、剛体で曲がらないので隙間が閉じません。曲がる方を部品Aにするか、ローラー・手を選んでください。') : t('圧着で隙間が閉じないので、平らに貼れません。圧着の力を上げるか、反りを小さくしてください。'))}</div>`);
     if (st.allow === 'dynamic') msgs.push(`<div class="msg warn">! ${esc(t('許容応力に動荷重（短時間の力の目安）を選んでいます。反りの戻り力は貼っている間ずっと掛かるので、○の判定は甘くなります。'))}</div>`);
     $('msgs').innerHTML = msgs.join('');
     const mark = c => c.ok === null ? `<span class="judge na">${esc(t('― 判定なし'))}</span>` : c.ok ? `<span class="judge ok">○ ${esc(times(c.ratio))}</span>` : c.soft ? `<span class="judge warn">△ ${esc(times(c.ratio))}</span>` : `<span class="judge ng">✕ ${esc(times(c.ratio))}</span>`;
@@ -186,14 +186,14 @@
     const rows = [
       [t('端の応力'), t('許容 {0} kPa', plain(+(res.sigAllow * 1000).toPrecision(12))) + (bolt ? t('（{0}）', edgeName(res.xMax)) : ''), kPa(res.sigma), 'kPa', soft(C.sigma)],
       [t('端のひずみ（伸び {0} µm）', sig(res.uEnd * 1000)), res.epsAllow === null ? t('許容ひずみ未入力') : t('許容 {0} %', plain(+(res.epsAllow * 100).toPrecision(12))), sig(res.eps * 100), '%', soft(C.eps)],
-      [t('剥離の力'), t('許容 {0} N/mm', sig(res.peelAllow)), sig(res.peelForce), 'N/mm', C.peel],
-      [t('剥離エネルギー'), t('許容 {0} J/m²', sig(res.Gc / res.sf * 1000)), sig(res.G * 1000), 'J/m²', C.G],
-      res.platen ? [t('隙間'), t('平板で挟むので判定しません'), sig(res.dsum), 'mm', C.gap]
-        : bolt && res.support === 'pin' ? [t('隙間'), t('ピンでは板がボルトの所で回って閉じるので判定しません'), sig(res.dsum), 'mm', C.gap]
-        : [t('隙間'), t(res.out.gap ? '閉じられる上限 {0} mm超' : '閉じられる上限 {0} mm', sig(res.out.gap ? res.range : res.closure)), sig(res.dsum), 'mm', C.gap]
+      [t('剥離の力'), t('許容 {0} N/mm（安全率 {1}）', sig(res.peelAllow), plain(res.sf)), sig(res.peelForce), 'N/mm', C.peel],
+      [t('剥離エネルギー'), t('許容 {0} J/m²（安全率 {1}）', sig(res.Gc / res.sf * 1000), plain(res.sf)), sig(res.G * 1000), 'J/m²', C.G],
+      res.platen ? [t('隙間（反りの合計）'), t('平板で挟むので判定しません'), sig(res.dsum), 'mm', C.gap]
+        : bolt && res.support === 'pin' ? [t('隙間（反りの合計）'), t('ピンでは板がボルトの所で回って閉じるので判定しません'), sig(res.dsum), 'mm', C.gap]
+        : [t('隙間（反りの合計）'), t(res.out.gap ? '閉じられる上限 {0} mm超（式の範囲外）' : '閉じられる上限 {0} mm', sig(res.out.gap ? res.range : res.closure)), sig(res.dsum), 'mm', C.gap]
     ];
     const tip = res.shapeAt(L / 2);
-    if (bolt && res.shape === 'bow') rows[4][1] += t('（板の端では {0} mm）', sig(res.dsum * tip));
+    if (bolt && res.shape === 'bow') rows[4][1] += t('。入れた反りでは、板の端の隙間が {0} mm', sig(res.dsum * tip));
     const ref = [
       bolt && [t('逆の向きに反った場合（参考）'), t('{0}の引張', edgeName(res.xMin)) + refNote(res.center), kPa(res.center.sigma), 'kPa', refMark(res.center)],
       !bolt && res.center && [t('中央に隙間ができる向き（参考）'), t('内側の引張（端から{0} mm）', sig(L / 2 - res.xMin, 2)) + refNote(res.center), kPa(res.center.sigma), 'kPa', refMark(res.center)],
@@ -228,10 +228,11 @@
   const nice = V.nice;
   const niceUp = v => { const e = Math.floor(Math.log10(v)), f = v / 10 ** e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * 10 ** e; };
 
-  const pressLabel = () => res.platen ? t('平板で挟んで圧着') : res.support === 'pin' ? t(res.press === 'point' ? 'テープの中央を押す' : 'ローラー・手で圧着') : res.press === 'point' ? (res.pushUnit === 'gf' ? t('テープの中央を {0} gf で押す', plain(+(res.push / W.GF).toPrecision(12))) : t('テープの中央を {0} N で押す', plain(res.push))) : t('圧着 {0} kPa', plain(res.p));
+  const pressLabel = () => res.platen ? t('平板で挟んで圧着') : res.support === 'pin' ? t(res.press === 'point' ? 'テープの中央を押す' : 'ローラー・手で押す') : res.press === 'point' ? (res.pushUnit === 'gf' ? t('テープの中央を {0} gf で押す', plain(+(res.push / W.GF).toPrecision(12))) : t('テープの中央を {0} N で押す', plain(res.push))) : t('圧着 {0} kPa', plain(res.p));
   function drawSide() {
     const el = $('side');
     document.querySelectorAll('#phase button').forEach(b => b.setAttribute('aria-pressed', String(Math.round(ph) === +b.dataset.v)));
+    el.hidden = !!res.error;
     if (res.error) { el.innerHTML = ''; $('scaleNote').textContent = ''; $('figNote').textContent = ''; $('sideLegend').innerHTML = ''; return; }
     draw3d();
   }
@@ -294,7 +295,7 @@
     }
     const note = [];
     if (ph > 0.03 && ph <= 1) note.push(pressLabel());
-    if (lay.rel === 0 && lay.gapEnd > 0) note.push(t('隙間 {0} mm', sig(lay.gapEnd)));
+    if (lay.rel === 0 && lay.gapEnd > 1e-6 * res.dsum) note.push(t(res.mount === 'bolt' ? '板の端の隙間 {0} mm' : '隙間 {0} mm', sig(lay.gapEnd)));
     if (lay.rel > 0.5) note.push(t('端の伸び {0} µm', sig(res.uEnd * 1000)));
     $('figNote').textContent = note.join(t('、'));
     el.innerHTML = g + '</svg>';
@@ -321,7 +322,7 @@
     });
     const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; if (!ptrs.size) el.classList.remove('dragging'); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
-    el.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
+    el.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
     el.addEventListener('dblclick', () => { cam = { ...DEF3 }; redraw(); });
     el.addEventListener('keydown', e => {
       const k = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.15], ArrowDown: [0, 0.15] }[e.key];
@@ -420,7 +421,13 @@
     if (!rows.length) { $('live').innerHTML = `<p class="hint">${esc(t(res.error || '入力を確かめてください。'))}</p>`; return; }
     $('live').innerHTML = `<table class="live">${rows.map(r => `<tr${r.key === 'S' ? ' class="key"' : ''}><th><b>${esc(r.label)}</b><span class="f">${subs(r.formula)}</span><small>= ${subs(r.sub)}</small></th><td>${r.out ? `${esc(sig(res.range, 3))}<span class="u">${esc(t('mm 超'))}</span><span class="outr" style="display:block">${esc(t('式の範囲外'))}</span>` : `${r.value === Infinity ? '∞' : esc(sig(r.value, 4))}<span class="u">${esc(r.unit)}</span>`}</td></tr>`).join('')}</table>`;
   }
-  function render() { res = W.analyze(readInputs()); renderVerdict(); renderResults(); renderExplain(); if (tab === 'calc') renderView(); }
+  function changedSettings() {
+    const def = fromExample(), bolt = st.mount === 'bolt', same = (k, v) => (num(st[k]) === num(v) || (num(st[k]) !== '' && num(v) !== '' && +num(st[k]) === +num(v)));
+    const list = [['cond', '試験条件'], ['sub', '被着体'], ['Et', 'フォームの弾性率'], ['sf', '剥離の安全率'], ['allow', '許容応力'], ['epsAllow', '許容ひずみ'], ...(bolt ? [['ell', '横に貼る長さ ℓ'], ['e', '端からの距離 e']] : [])];
+    return list.filter(([k]) => (['cond', 'sub', 'allow'].includes(k) ? st[k] !== def[k] : !same(k, k === 'e' && num(st.e) !== '' ? '0' : def[k]))).map(([, n]) => t(n));
+  }
+  function render(open = true) { openBad = open; const ch = changedSettings(); $('moreNote').textContent = ch.length ? t('初期値から変更：{0}', ch.join(t('、'))) : ''; res = W.analyze(readInputs());
+    if (res.error && (res.bad || []).includes('e') && +num(st.e) === 0) res.bad = res.bad.flatMap(k => k === 'e' ? ['b', 'L'] : [k]); renderVerdict(); renderResults(); renderExplain(); if (tab === 'calc') renderView(); }
 
   const TAB_KEY = 'tape-warp-calc-tab';
   let tab = store.get(TAB_KEY) === 'explain' ? 'explain' : 'calc';

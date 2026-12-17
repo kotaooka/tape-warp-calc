@@ -11,20 +11,45 @@
     const x0 = 40, x1 = Wd - 40, L = res.L, s = (x1 - x0) / L, cy = 124;
     const sx = x => x0 + (x + L / 2) * s;
     const hasWarp = res.dsum > 0;
-    const Xw = hasWarp ? nice(40 / (res.dsum * s)) : 1;
     const umax = Math.max(...res.dist.map(d => Math.abs(d.u)));
-    const Xu = umax > 0 ? nice(26 / (umax * s)) : 1;
     const tmax = Math.max(res.A.t, res.B.t, res.h);
     const Xt = nice(22 / (tmax * s));
-    const tA = Math.max(3, res.A.t * s * Xt), tB = Math.max(3, res.B.t * s * Xt), tp = Math.max(3, res.h * s * Xt);
+    const tA = Math.max(3, res.A.t * s * Xt), tB = Math.max(3, res.B.t * s * Xt), bolt = res.mount === 'bolt';
+    const Xh = bolt ? Math.max(Xt, nice(26 / (res.h * s))) : Xt, tp = Math.max(bolt ? 10 : 3, res.h * s * Xh);
     const fA = res.A.rigid ? 0 : (1 / res.EIA) / (1 / res.EIA + 1 / res.EIB), fB = 1 - fA;
     const pre = Math.max(0, 1 - Math.min(t, 1)), rel = Math.max(0, t - 1);
-    const D = res.dist, X = D.map(d => sx(d.x));
-    const bow = (x, d) => d * s * Xw * pre * res.shapeAt(x);
-    const yA = D.map(d => cy - tp / 2 - bow(d.x, res.A.d) - d.u * rel * s * Xu * fA);
-    const yB = D.map(d => cy + tp / 2 + bow(d.x, res.B.d) + d.u * rel * s * Xu * fB);
-    const tTop = D.map((d, i) => rel > 0 ? yA[i] : yB[i] - tp);
-    return { Wd, H, x0, x1, cy, s, hasWarp, Xw, Xu, Xt, tA, tB, tp, pre, rel, D, X, yA, yB, tTop };
+    const D = res.dist, X = D.map(d => sx(d.x)), pr = res.pressed;
+    const free = P => D.map(d => res[P].d * res.shapeAt(d.x));
+    const freeA = free('A'), freeB = free('B');
+    const heldA = D.map((d, i) => pr ? freeA[i] - pr.A(d.x) : 0), heldB = D.map((d, i) => pr ? freeB[i] - pr.B(d.x) : 0);
+    let limW = 40 / res.dsum, limU = 26 / umax;
+    if (bolt) {
+      const fit = (room, v) => v > 0 ? room / v : Infinity;
+      const toolH = !pr ? 0 : res.press === 'point' ? 34 : 26, baseH = pr && res.press === 'point' ? 10 : 0;
+      const roomA = cy - tp / 2 - tA - 3 - toolH, roomB = H - cy - tp / 2 - tB - 3 - baseH;
+      limW = Math.min(limW, fit(tp - 4, -Math.min(...heldA.map((v, i) => v + heldB[i]))), fit(roomA, Math.max(...freeA, ...heldA)), fit(roomB, Math.max(...freeB, ...heldB)), fit(roomB, -Math.min(...heldA)), fit(roomA, -Math.min(...heldB)));
+      limU = Math.min(limU, fit(tp - 4, -Math.min(...D.map(d => d.u))));
+    }
+    const Xw = hasWarp ? nice(limW / s) : 1, Xu = umax > 0 ? nice(limU / s) : 1;
+    const mix = (f, h) => t <= 1 ? f * pre + h * (1 - pre) : h * (1 - rel);
+    const offA = D.map((d, i) => mix(freeA[i], heldA[i])), offB = D.map((d, i) => mix(freeB[i], heldB[i]));
+    const yA = D.map((d, i) => cy - tp / 2 - offA[i] * s * Xw - d.u * rel * s * Xu * fA);
+    const yB = D.map((d, i) => cy + tp / 2 + offB[i] * s * Xw + d.u * rel * s * Xu * fB);
+    const stuck = rel > 0 || (pr && pr.closed && t >= 1);
+    const tTop = D.map((d, i) => stuck ? yA[i] : Math.max(yB[i] - tp, yA[i]));
+    const end = D.length - 1, gapEnd = offA[end] + offB[end];
+    const lay = { Wd, H, x0, x1, cy, s, hasWarp, Xw, Xu, Xt, Xh, tA, tB, tp, pre, rel, D, X, yA, yB, tTop, gapEnd };
+    if (pr && t > 0.03 && t <= 1) {
+      const ti = D.map((d, i) => d.tape !== false ? i : -1).filter(i => i >= 0), i0 = ti[0], i1 = ti[ti.length - 1];
+      const point = res.press === 'point', xm = (X[i0] + X[i1]) / 2, half = point ? Math.max(3, (X[i1] - X[i0]) / 8) : Infinity;
+      const under = ti.filter(i => Math.abs(X[i] - xm) <= half + 1e-9);
+      const on = under.length > 1 ? under : ti;
+      const a = on[0], b = on[on.length - 1], span = [];
+      for (let i = a; i <= b; i++) span.push(i);
+      lay.tool = { i0: a, i1: b, x: (X[a] + X[b]) / 2, top: Math.min(...span.map(i => yA[i] - tA)) - (point ? 18 : 10) };
+      if (point) lay.base = { i0, i1, bottom: Math.max(...ti.map(i => yB[i] + tB)) + 10 };
+    }
+    return lay;
   }
 
   function mesh(res, lay, maxSeg = 100) {
@@ -33,6 +58,7 @@
     const set = new Set([n - 1]);
     for (let i = 0; i < n; i += step) set.add(i);
     for (let i = 1; i < n; i++) if (tp(i) !== tp(i - 1)) { set.add(i); set.add(i - 1); }
+    for (const o of [lay.tool, lay.base]) if (o) { set.add(o.i0); set.add(o.i1); }
     const idx = [...set].sort((p, q) => p - q);
     const verts = [], body = [], keys = [];
     const cx = lay.Wd / 2;
@@ -46,13 +72,18 @@
       k.TB = [add(X, lay.yB[i], -hT, 'T'), add(X, lay.yB[i], hT, 'T')];
       k.B = [add(X, lay.yB[i], -hB, 'B'), add(X, lay.yB[i], hB, 'B')];
       k.BB = [add(X, lay.yB[i] + lay.tB, -hB, 'B'), add(X, lay.yB[i] + lay.tB, hB, 'B')];
+      if (lay.tool) k.P = [add(X, lay.tool.top, -hT, 'P'), add(X, lay.tool.top, hT, 'P')];
+      if (lay.tool) k.PB = [add(X, lay.yA[i] - lay.tA, -hT, 'P'), add(X, lay.yA[i] - lay.tA, hT, 'P')];
+      if (lay.base) k.S = [add(X, lay.yB[i] + lay.tB, -hT, 'S'), add(X, lay.yB[i] + lay.tB, hT, 'S')];
+      if (lay.base) k.SB = [add(X, lay.base.bottom, -hT, 'S'), add(X, lay.base.bottom, hT, 'S')];
       keys.push(k);
     });
     const over = idx.slice(0, -1).map(i => lay.rel > 0.5 && lay.D[i].sigma > res.sigAllow);
     const faces = [];
     const segTape = idx.slice(0, -1).map((i, j) => { for (let m = i; m <= idx[j + 1]; m++) if (!tp(m)) return false; return true; });
     const box = (b, top, bot, cls) => {
-      const on = j => b !== 'T' || segTape[j];
+      const part = b === 'P' ? lay.tool : b === 'S' ? lay.base : null;
+      const on = j => part ? idx[j] >= part.i0 && idx[j + 1] <= part.i1 : b !== 'T' || segTape[j];
       for (let j = 0; j < keys.length - 1; j++) {
         if (!on(j)) continue;
         const p = keys[j], q = keys[j + 1], o = b === 'T' && over[j];
@@ -70,6 +101,8 @@
     box('A', 'AT', 'A');
     box('T', 'T', 'TB');
     box('B', 'B', 'BB');
+    if (lay.tool) box('P', 'P', 'PB');
+    if (lay.base) box('S', 'S', 'SB');
     const upOf = key => keys.slice(0, -1).map((k, j) => {
       const a = verts[k[key][0]], c = verts[keys[j + 1][key][0]], dx = c[0] - a[0], dy = c[1] - a[1], m = Math.hypot(dx, dy) || 1;
       return [dy / m, -dx / m, 0];
@@ -122,12 +155,12 @@
     const xNear = -Math.sin(view.yaw) * Math.cos(view.pitch) > 0;
     const sees = list => list.map(u => rot(u, view.yaw, view.pitch)[2] >= 0);
     const aAT = sees(m.up.AT), aTB = sees(m.up.TB);
-    const LAYER = { B: 0, T: 1, A: 2 };
+    const LAYER = { S: -1, B: 0, T: 1, A: 2, P: 3 };
     faces.sort((p, q) => {
       if (p.seg !== q.seg) return xNear ? p.seg - q.seg : q.seg - p.seg;
       if (p.body !== q.body) {
-        const pair = [p.body, q.body].sort().join('');
-        const above = pair === 'BT' ? aTB[p.seg] : aAT[p.seg];
+        const low = Math.min(LAYER[p.body], LAYER[q.body]), high = Math.max(LAYER[p.body], LAYER[q.body]);
+        const above = low < 0 || (low === 0 && high === 1) ? aTB[p.seg] : aAT[p.seg];
         return (above ? 1 : -1) * (LAYER[p.body] - LAYER[q.body]);
       }
       return p.depth - q.depth;

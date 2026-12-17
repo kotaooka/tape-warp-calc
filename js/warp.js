@@ -7,9 +7,10 @@
     L: 150, b: 12, press: 'roller', p: 100, shape: 'bow', a: 40, mount: 'strip', support: 'clamp', ell: null, e: 0,
     A: { mat: 'PC', E: 2400, nu: 0.37, t: 2, B: 30, d: 0.3 },
     B: { mat: 'ABS', E: 2300, nu: 0.35, t: 3, B: 30, d: 0.2 },
-    allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2, push: 1, pushUnit: 'N'
+    allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2, push: 40, pushUnit: 'N'
   };
   const GF = 0.00980665;
+  const P_REC = 100, P_TOL = 0.95;
 
   const A_MIN = 0.01;
   // 画面の文の訳（js/i18n.js）。Node では差し込みだけ行う
@@ -134,7 +135,9 @@
     const n = 4000, dz = (x2 - x1) / n;
     let integ = 0, tlen = 0;
     for (let i = 0; i <= n; i++) { const v = Math.max(0, u(x1 + i * dz)), w = i === 0 || i === n ? 1 : i % 2 ? 4 : 2; integ += w * v; if (i < n && u(x1 + (i + 0.5) * dz) > 0) tlen += dz; }
-    return { beta, u, uEnd: Math.max(0, u(xMax)), xMax, uMin: u(xMin), xMin, tensionLen: tlen, tensionInt: integ * dz / 3 };
+    let neg = 0;
+    for (let i = 0; i <= n; i++) neg += (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * Math.max(0, -u(x1 + i * dz));
+    return { beta, u, uEnd: Math.max(0, u(xMax)), xMax, uMin: u(xMin), xMin, tensionLen: tlen, tensionInt: integ * dz / 3, reverseInt: neg * dz / 3 };
   }
 
   function boltGap({ q, x1, x2, xb, C }) {
@@ -157,9 +160,24 @@
     return x <= xc ? x * x * (3 * xc - x) / 6 : xc * xc * (3 * x - xc) / 6;
   }
 
-  function gapClosure({ p, b, L, arm, EIA, EIB, h, Et }) {
+  function pressedShape({ point, support, L, x1, x2, ell, EIA, EIB, Preq, p, closure, dA, dB, shapeAt }) {
+    const xc = (x1 + x2) / 2 + L / 2, dsum = dA + dB;
+    if (support === 'pin') {
+      const turn = d => x => d * shapeAt(xc - L / 2) * (x + L / 2) / xc;
+      return { closed: true, A: turn(point ? dsum : dA), B: turn(point ? 0 : dB) };
+    }
+    const closed = dsum <= closure * (1 + 1e-12);
+    if (point) {
+      return { closed, A: x => Preq * pointDefl(x + L / 2, xc) / EIA, B: () => 0 };
+    }
+    const q = p / 1000 * ell * Math.min(1, dsum / closure);
+    const defl = EI => x => boltGap({ q, x1: x1 + L / 2, x2: x2 + L / 2, xb: x + L / 2, C: 1 / EI });
+    return { closed, A: defl(EIA), B: defl(EIB) };
+  }
+
+  function gapClosure({ p, b, L, arm, EIA, EIB }) {
     const q = p * b, a = arm === undefined ? L / 2 : arm;
-    return q * a ** 4 / 8 * (1 / EIA + 1 / EIB) + p * h / Et;
+    return q * a ** 4 / 8 * (1 / EIA + 1 / EIB);
   }
 
   const num = v => { if (v === '' || v === null || v === undefined) return NaN; const n = Number(v); return Number.isFinite(n) ? n : NaN; };
@@ -193,15 +211,16 @@
     if (!(L > 0)) bad.push('L');
     if (!(b > 0)) bad.push('b');
     const platen = inp.press === 'platen', point = inp.press === 'point';
-    const pushUnit = point ? inp.pushUnit : null;
-    const push = point ? num(inp.push) * (pushUnit === 'gf' ? GF : 1) : null;
-    if (point && !['N', 'gf'].includes(pushUnit)) bad.push('pushUnit');
-    else if (point && !(push > 0)) bad.push('push');
+    const noGap = platen || (inp.mount === 'bolt' && inp.support === 'pin'), pushed = point && !noGap;
+    const pushUnit = pushed ? inp.pushUnit : null;
+    const push = pushed ? num(inp.push) * (pushUnit === 'gf' ? GF : 1) : null;
+    if (pushed && !['N', 'gf'].includes(pushUnit)) bad.push('pushUnit');
+    else if (pushed && !(push > 0)) bad.push('push');
     const shape = inp.shape === undefined || inp.shape === null || inp.shape === '' ? 'bow' : inp.shape;
     if (!['bow', 'end'].includes(shape)) bad.push('shape');
     const a = shape === 'end' ? num(inp.a) : null;
     if (shape === 'end' && !(a >= A_MIN && (!(L > 0) || a <= L * (1 + 1e-12)))) bad.push('a');
-    if (!platen && !point && !(p > 0)) bad.push('p');
+    if (!noGap && !point && !(p > 0)) bad.push('p');
     if (!(sf >= 1)) bad.push('sf');
     const allowRow = ALLOW.find(a => a.id === inp.allow) || ALLOW[0];
     const sigKPa = allowRow.id === 'custom' ? num(inp.sigmaAllow) : allowRow.kPa;
@@ -244,19 +263,17 @@
     };
     const one = resp(1);
     const arm = shape === 'end' ? Math.min(a, L) : L / 2;
-    const noGap = platen || support === 'pin';
     const shapeAt = bolt && shape === 'bow' ? (x => 4 * ((x + L / 2) / L) ** 2) : shape === 'end' ? (x => x > L / 2 - a ? ((x - (L / 2 - a)) / a) ** 2 : 0) : (x => (2 * x / L) ** 2);
-    let closureTape = noGap ? null : p / 1000 * h / Et;
     let closure = null, closurePlate = null, gapEdge = null, need = null, xc = null;
     if (point && !noGap) {
-      const C = 1 / EIA, tapeC = h / Et / (ell * b);
+      const C = 1 / EIA;
       xc = (x1 + x2) / 2;
-      need = 0; closure = Infinity; closurePlate = 0; closureTape = 0;
+      need = 0; closure = Infinity;
       for (const [x, name] of [[x1, 'inner'], [x2, 'outer']]) {
         const g = shapeAt(x);
         if (!(g > 0)) continue;
-        const per = C * pointDefl(x + L / 2, xc + L / 2) + tapeC;
-        if (g / per > need) { need = g / per; closure = push / need; closurePlate = push * (per - tapeC); closureTape = push * tapeC; gapEdge = { edge: name, gap: g, x, per }; }
+        const per = C * pointDefl(x + L / 2, xc + L / 2);
+        if (g / per > need) { need = g / per; closure = push / need; closurePlate = push * per; gapEdge = { edge: name, gap: g, x, per }; }
       }
     } else if (bolt && !noGap) {
       const C = 1 / EIA + 1 / EIB, q = p / 1000 * ell;
@@ -265,13 +282,12 @@
         const g = shapeAt(x);
         if (!(g > 0)) continue;
         const pl = boltGap({ q, x1: x1 + L / 2, x2: x2 + L / 2, xb: x + L / 2, C });
-        const lim = (pl + closureTape) / g;
+        const lim = pl / g;
         if (lim < best) { best = lim; closurePlate = pl; gapEdge = { edge: name, gap: g, x }; }
       }
       closure = best;
     } else if (!noGap) {
-      closure = gapClosure({ p: p / 1000, b, L, arm, EIA, EIB, h, Et });
-      closurePlate = closure - closureTape;
+      closure = closurePlate = gapClosure({ p: p / 1000, b, L, arm, EIA, EIB });
     }
     const limits = {
       sigma: one.sigma > 0 ? sigAllow / one.sigma : Infinity,
@@ -287,9 +303,11 @@
     const isOut = v => v === null ? null : v > range * (1 + 1e-12);
     const out = { sigma: isOut(limits.sigma), eps: isOut(limits.eps), peel: isOut(limits.peel), G: isOut(limits.G), gap: isOut(limits.gap), S: isOut(S), Speel: isOut(Speel) };
 
+    const force = d => need === null ? null : d > 0 ? need * d : 0;
+    const pressed = bolt && !platen ? pressedShape({ point, support, L, x1, x2, ell, EIA, EIB, Preq: need === null ? null : Math.min(push, force(A.d + B.d)), p, closure, dA: A.d, dB: B.d, shapeAt }) : null;
     const dsum = A.d + B.d, ddiff = Math.abs(A.d - B.d);
     const r = resp(dsum);
-    const judge = (value, allow) => allow === null ? { value, allow, ratio: null, ok: null } : { value, allow, ratio: value / allow, ok: value <= allow * (1 + 1e-12) };
+    const judge = (value, allow) => allow === null ? { value, allow, ratio: null, ok: null } : { value, allow, ratio: value === 0 ? 0 : value / allow, ok: value <= allow * (1 + 1e-12) };
     const checks = {
       sigma: judge(r.sigma, sigAllow),
       eps: judge(r.eps, epsAllow),
@@ -300,7 +318,16 @@
     const level = checks.gap.ok === false ? 'gap' : checks.peel.ok === false || checks.G.ok === false ? 'peel' : checks.sigma.ok === false || checks.eps.ok === false ? 'try' : 'ok';
     const ok = level === 'ok';
     const sr = resp(ddiff);
-    const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && sr.G <= Gc / sf * (1 + 1e-12) && (noGap || ddiff <= closure * (1 + 1e-12)) };
+    const refRow = (u, q, d) => {
+      const ratio = { sigma: ks * u / sigAllow, eps: epsAllow === null ? 0 : u / h / epsAllow, peel: q / peelAllow, G: 0.5 * ks * u * u / (Gc / sf), gap: d === null || noGap || d === 0 ? 0 : d / closure };
+      const worst = keys => keys.reduce((m, k) => (ratio[k] > ratio[m] ? k : m));
+      const over = k => ratio[k] > 1 + 1e-12, hardBy = worst(['peel', 'G', 'gap']), softBy = worst(['sigma', 'eps']);
+      const by = over(hardBy) ? hardBy : over(softBy) ? softBy : 'sigma';
+      return { sigma: ks * u, eps: u / h, ratio: ratio[by], by, ok: !over(hardBy) && !over(softBy), hard: over(hardBy) };
+    };
+    const same = { dsum: ddiff, ...refRow(sr.uEnd, peelUnit * ddiff, ddiff) };
+    const uRev = unit.uMin === undefined ? 0 : -Math.min(0, unit.uMin) * dsum;
+    const center = shape === 'end' && !bolt ? null : refRow(uRev, bolt ? ks * unit.reverseInt * dsum : peelUnit * dsum, null);
 
     const N = 121;
     const xs = Array.from({ length: N }, (_, i) => -L / 2 + L * i / (N - 1));
@@ -312,23 +339,30 @@
       return { x, u, sigma: ks * u, tape: !bolt || (x >= x1 - 1e-9 * L && x <= x2 + 1e-9 * L) };
     });
 
+    const sag = f => { let m = 0; for (let i = 0; i <= 1000; i++) m = Math.max(m, -f(-L / 2 + L * i / 1000)); return Math.max(m, -f(x1), -f(x2)); };
+    const pressSag = pressed ? sag(x => dsum * shapeAt(x) - pressed.A(x) - pressed.B(x)) : 0, freeSag = bolt ? sag(x => unit.u(x) * dsum) : 0;
+    const bend = noGap || dsum === 0 ? 0 : dsum / closure;
+    const pressure = noGap ? null : (point ? push / (ell * b) * 1000 : p) * Math.max(0, 1 - bend);
+    const pressRec = pressure === null || bend > 1 || pressure >= P_REC * P_TOL ? null : { kPa: P_REC + (point ? 0 : p * bend), force: point ? P_REC / 1000 * ell * b + need * dsum : null };
+
     return {
       tape, h, ks, k, EIA, EIB, beta: unit.beta, betaL: unit.beta * L,
       mount, support, ell, e: eOff, x1, x2, noGap, gapEdge, uAt: x => unit.u(x) * dsum, xMax: bolt ? unit.xMax : L / 2,
       M: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum / (1 / EIA + 1 / EIB),
       peel: peelSub, Gc, sigAllow, epsAllow, sf, peelAllow, peelForce: peelUnit * dsum, Speel, level,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
-      kappa: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum, arm, closurePlate, closureTape, Et,
-      shape, a, shapeAt,
+      kappa: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum, arm, closurePlate, Et,
+      pressSag, freeSag, pressure, pressRec, overRange: dsum > range * (1 + 1e-12),
+      shape, a, shapeAt, pressed,
       endSlope: shape === 'end' ? 2 * Math.max(A.d, B.d) / a : (bolt ? 8 : 4) * Math.max(A.d, B.d) / L,
       uMin: shape === 'end' && !bolt ? null : unit.uMin * dsum, xMin: shape === 'end' && !bolt ? null : unit.xMin,
       tensionLen: unit.tensionLen, tensionInt: unit.tensionInt * dsum,
       force: ks * tw * unit.tensionInt * dsum, lineLoad: r.sigma * tw, forceAtS: ks * tw * unit.tensionInt * S,
-      center: bolt ? { sigma: -ks * Math.min(0, unit.uMin) * dsum, eps: -Math.min(0, unit.uMin) * dsum / h, ratio: -ks * Math.min(0, unit.uMin) * dsum / sigAllow } : shape === 'end' ? null : { sigma: -ks * unit.uMin * dsum, eps: -unit.uMin * dsum / h, ratio: -ks * unit.uMin * dsum / sigAllow },
+      center,
       closure, limits, S, range, out, checks, ok, same, dist,
       platen, A, B, L, b, p,
       press: platen ? 'platen' : point ? 'point' : 'roller', push, pushUnit, xc,
-      pushNeed: need, Preq: need === null ? null : need * dsum, PreqS: need === null ? null : need * Math.min(S0, range), PreqSOut: need === null ? null : S0 > range * (1 + 1e-12), S0
+      pushNeed: need, Preq: need === null ? null : force(dsum), PreqS: need === null ? null : force(Math.min(S0, range)), PreqSOut: need === null ? null : S0 > range * (1 + 1e-12), S0
     };
   }
 
@@ -371,13 +405,13 @@
       { key: 'Gallow', label: t('許容の剥離エネルギー'), formula: t('G_c / 安全率 = 2P / 安全率'), sub: t('2 × {0} N/cm ÷ 10（→ N/mm）÷ {1} × 1000（→ J/m²）', f(r.peel), f(r.sf)), value: r.Gc / r.sf * 1000, unit: 'J/m²' }
     ];
     if (r.press === 'point' && !r.noGap) {
-      rows.push({ out: r.out.gap, key: 'closure', label: t('押す力で閉じられる反りの合計'), formula: t('P·w(x) / EI_A + P·h / (E_t·ℓ·b) ≥ 縁の元の隙間（押すのは部品A、Bは動かない）。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（P = {4} N、x_c = {5} mm）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.push), f(r.xc + r.L / 2)), value: r.closure, unit: 'mm' });
+      rows.push({ out: r.out.gap, key: 'closure', label: t('押す力で閉じられる反りの合計'), formula: t('P·w(x) / EI_A ≥ 縁の元の隙間（押すのは部品A、Bは動かない）。w(x) = x²(3x_c − x)/6（x ≦ x_c）、x_c²(3x − x_c)/6（x > x_c）'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：板のたわみ {1} ÷ 反りの合計 1 mm あたりの元の隙間 {2}（P = {3} N、x_c = {4} mm）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.gapEdge.gap), f(r.push), f(r.xc + r.L / 2)), value: r.closure, unit: 'mm' });
       const per = r.gapEdge ? r.gapEdge.per : null;
       const none = t('テープの所に元の隙間が無いので 0');
       rows.push({ key: 'Preq', label: t('入れた反りを閉じるのに要る力'), formula: t('P_要 = (δ_A + δ_B) × 縁の元の隙間 ÷ 1 N あたり閉じられる量（厳しい方の縁）'), sub: per === null ? none : `${f(r.dsum)} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.Preq, unit: 'N' });
       rows.push({ key: 'PreqS', label: t('上限の反りを閉じるのに要る力'), formula: t('P_上限 = S_0 × 縁の元の隙間 ÷ 1 N あたり閉じられる量。S_0 は応力・ひずみ・剥離の力・剥離エネルギーで決まる上限のうち最小（R を超えるときは R）'), sub: per === null ? none : `${f(Math.min(r.S0, r.range))} × ${f(r.gapEdge.gap)} / ${f(per)}`, value: r.PreqS, unit: 'N' });
-    } else if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ + p·h / E_t ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：(板 {1} + テープ {2}) ÷ 元の隙間 {3} ×(δ_A + δ_B)（p = {4} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.closureTape), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
-    if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B) + p·h / E_t`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。テープ {1}（p = {2} kPa）', f(r.range), f(r.closureTape), f(r.p)) : t('板 {0} + テープ {1}（p = {2} kPa）', f(r.closurePlate), f(r.closureTape), f(r.p)), value: r.closure, unit: 'mm' });
+    } else if (bolt && !r.noGap) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる反りの合計'), formula: t('テープの所だけに p·ℓ を掛けた片持ち梁のたわみ ≥ 縁の元の隙間'), sub: r.out.gap ? t('式の範囲外（R = {0} を超える。十分に閉じる）', f(r.range)) : t('{0}の縁：板のたわみ {1} ÷ 反りの合計 1 mm あたりの元の隙間 {2}（p = {3} kPa）', t(r.gapEdge.edge === 'inner' ? 'テープの内側' : 'テープの外側'), f(r.closurePlate), f(r.gapEdge.gap), f(r.p)), value: r.closure, unit: 'mm' });
+    if (!bolt && !r.platen) rows.push({ out: r.out.gap, key: 'closure', label: t('圧着で閉じられる隙間'), formula: `p·b·${end ? 'a' : '(L/2)'}⁴/8 × (1/EI_A + 1/EI_B)`, sub: r.out.gap ? t('板のたわみが R = {0} を超えるので式の範囲外（十分に閉じる）。p = {1} kPa', f(r.range), f(r.p)) : t('板のたわみ {0}（p = {1} kPa）', f(r.closurePlate), f(r.p)), value: r.closure, unit: 'mm' });
     const names = { sigma: '応力', eps: 'ひずみ', peel: '剥離の力', G: '剥離エネルギー', gap: '隙間' };
     const part = k => (r.out[k] ? t('{0} {1} 超（範囲外）', t(names[k]), f(r.range)) : `${t(names[k])} ${f(lim[k])}`);
     const parts = Object.keys(lim).filter(k => lim[k] !== null).map(part);

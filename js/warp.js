@@ -10,7 +10,7 @@
     allow: 'static', sigmaAllow: 1.7, epsAllow: '', sf: 2, push: 40, pushUnit: 'N'
   };
   const GF = 0.00980665;
-  const P_REC = 100;
+  const P_REC = 100, P_TOL = 0.95;
 
   const A_MIN = 0.01;
   // 画面の文の訳（js/i18n.js）。Node では差し込みだけ行う
@@ -318,11 +318,16 @@
     const level = checks.gap.ok === false ? 'gap' : checks.peel.ok === false || checks.G.ok === false ? 'peel' : checks.sigma.ok === false || checks.eps.ok === false ? 'try' : 'ok';
     const ok = level === 'ok';
     const sr = resp(ddiff);
-    const hard = (G, q) => G > Gc / sf * (1 + 1e-12) || q > peelAllow * (1 + 1e-12);
-    const same = { dsum: ddiff, sigma: sr.sigma, ratio: sr.sigma / sigAllow, ok: sr.sigma <= sigAllow * (1 + 1e-12) && (epsAllow === null || sr.eps <= epsAllow) && !hard(sr.G, peelUnit * ddiff) && (noGap || ddiff <= closure * (1 + 1e-12)), hard: hard(sr.G, peelUnit * ddiff) || !(noGap || ddiff <= closure * (1 + 1e-12)) };
+    const refRow = (u, q, d) => {
+      const ratio = { sigma: ks * u / sigAllow, eps: epsAllow === null ? 0 : u / h / epsAllow, peel: q / peelAllow, G: 0.5 * ks * u * u / (Gc / sf), gap: d === null || noGap || d === 0 ? 0 : d / closure };
+      const worst = keys => keys.reduce((m, k) => (ratio[k] > ratio[m] ? k : m));
+      const over = k => ratio[k] > 1 + 1e-12, hardBy = worst(['peel', 'G', 'gap']), softBy = worst(['sigma', 'eps']);
+      const by = over(hardBy) ? hardBy : over(softBy) ? softBy : 'sigma';
+      return { sigma: ks * u, eps: u / h, ratio: ratio[by], by, ok: !over(hardBy) && !over(softBy), hard: over(hardBy) };
+    };
+    const same = { dsum: ddiff, ...refRow(sr.uEnd, peelUnit * ddiff, ddiff) };
     const uRev = unit.uMin === undefined ? 0 : -Math.min(0, unit.uMin) * dsum;
-    const revHard = hard(0.5 * ks * uRev * uRev, bolt ? ks * unit.reverseInt * dsum : 0);
-    const center = shape === 'end' && !bolt ? null : { sigma: ks * uRev, eps: uRev / h, ratio: ks * uRev / sigAllow, hard: revHard, ok: ks * uRev <= sigAllow * (1 + 1e-12) && (epsAllow === null || uRev / h <= epsAllow) && !revHard };
+    const center = shape === 'end' && !bolt ? null : refRow(uRev, bolt ? ks * unit.reverseInt * dsum : peelUnit * dsum, null);
 
     const N = 121;
     const xs = Array.from({ length: N }, (_, i) => -L / 2 + L * i / (N - 1));
@@ -334,10 +339,11 @@
       return { x, u, sigma: ks * u, tape: !bolt || (x >= x1 - 1e-9 * L && x <= x2 + 1e-9 * L) };
     });
 
-    const between = dist.filter(d => !d.tape);
-    const sag = f => Math.max(0, ...between.map(d => -f(d)));
-    const pressSag = pressed ? sag(d => dsum * shapeAt(d.x) - pressed.A(d.x) - pressed.B(d.x)) : 0, freeSag = bolt ? sag(d => d.u) : 0;
-    const pressure = noGap ? null : point ? push / (ell * b) * 1000 : p;
+    const sag = f => { let m = 0; for (let i = 0; i <= 1000; i++) m = Math.max(m, -f(-L / 2 + L * i / 1000)); return Math.max(m, -f(x1), -f(x2)); };
+    const pressSag = pressed ? sag(x => dsum * shapeAt(x) - pressed.A(x) - pressed.B(x)) : 0, freeSag = bolt ? sag(x => unit.u(x) * dsum) : 0;
+    const bend = noGap || dsum === 0 ? 0 : dsum / closure;
+    const pressure = noGap ? null : (point ? push / (ell * b) * 1000 : p) * Math.max(0, 1 - bend);
+    const pressRec = pressure === null || bend > 1 || pressure >= P_REC * P_TOL ? null : { kPa: P_REC + (point ? 0 : p * bend), force: point ? P_REC / 1000 * ell * b + need * dsum : null };
 
     return {
       tape, h, ks, k, EIA, EIB, beta: unit.beta, betaL: unit.beta * L,
@@ -346,7 +352,7 @@
       peel: peelSub, Gc, sigAllow, epsAllow, sf, peelAllow, peelForce: peelUnit * dsum, Speel, level,
       dsum, ddiff, uEnd: r.uEnd, sigma: r.sigma, eps: r.eps, G: r.G,
       kappa: (shape === 'end' ? 2 / (a * a) : 8 / (L * L)) * dsum, arm, closurePlate, Et,
-      pressSag, freeSag, pressure, pressRec: pressure !== null && pressure < P_REC * (1 - 1e-9) ? { kPa: P_REC, force: P_REC / 1000 * (bolt ? ell * b : 0) } : null, overRange: dsum > range * (1 + 1e-12),
+      pressSag, freeSag, pressure, pressRec, overRange: dsum > range * (1 + 1e-12),
       shape, a, shapeAt, pressed,
       endSlope: shape === 'end' ? 2 * Math.max(A.d, B.d) / a : (bolt ? 8 : 4) * Math.max(A.d, B.d) / L,
       uMin: shape === 'end' && !bolt ? null : unit.uMin * dsum, xMin: shape === 'end' && !bolt ? null : unit.xMin,

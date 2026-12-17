@@ -25,7 +25,8 @@
     let limW = 40 / res.dsum, limU = 26 / umax;
     if (bolt) {
       const fit = (room, v) => v > 0 ? room / v : Infinity;
-      const roomA = cy - tp / 2 - tA - 3, roomB = H - cy - tp / 2 - tB - 3;
+      const toolH = !pr ? 0 : res.press === 'point' ? 34 : 26, baseH = pr && res.press === 'point' ? 10 : 0;
+      const roomA = cy - tp / 2 - tA - 3 - toolH, roomB = H - cy - tp / 2 - tB - 3 - baseH;
       limW = Math.min(limW, fit(tp - 4, -Math.min(...heldA.map((v, i) => v + heldB[i]))), fit(roomA, Math.max(...freeA, ...heldA)), fit(roomB, Math.max(...freeB, ...heldB)), fit(roomB, -Math.min(...heldA)), fit(roomA, -Math.min(...heldB)));
       limU = Math.min(limU, fit(tp - 4, -Math.min(...D.map(d => d.u))));
     }

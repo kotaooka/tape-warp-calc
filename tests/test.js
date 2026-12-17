@@ -348,8 +348,9 @@ truthy('材質の表に PC がある', W.MATERIALS.find(m => m.id === 'PC' && m.
   }
   for (const press of ['point', 'roller', 'platen']) for (const support of ['clamp', 'pin']) for (const shape of ['bow', 'end']) for (const b of [3, 12, 60]) for (const e of [0, 30]) for (const push of [0.01, 10]) {
     const r = W.analyze({ ...bolt, press, support, shape, a: 40, b, e, push });
-    let overlap = 0, off = 0;
-    for (let t = 0; t <= 2; t += 0.1) { const lay = V.layout(r, t); lay.yA.forEach((y, i) => { if (y > lay.yB[i] - 1) overlap++; if (y - lay.tA < 0 || lay.yB[i] + lay.tB > lay.H) off++; }); }
+    let overlap = 0, off = 0, toolOff = 0;
+    for (let t = 0; t <= 2; t += 0.1) { const lay = V.layout(r, t); lay.yA.forEach((y, i) => { if (y > lay.yB[i] - 1) overlap++; if (y - lay.tA < 0 || lay.yB[i] + lay.tB > lay.H) off++; }); if (lay.tool && (lay.tool.top < 14 || Math.min(...lay.yA.slice(lay.tool.i0, lay.tool.i1 + 1)) - lay.tA - lay.tool.top > 18 + 1e-9)) toolOff++; if (lay.base && (lay.base.bottom > lay.H || lay.base.bottom - Math.max(...lay.yB.slice(lay.base.i0, lay.base.i1 + 1)) - lay.tB > 10 + 1e-9)) toolOff++; }
+    check(`図：${press}・${support}・${shape}・b=${b}・e=${e}・P=${push} で道具と台が板に接して枠に収まる`, toolOff, 0);
     check(`図：${press}・${support}・${shape}・b=${b}・e=${e}・P=${push} で板が重ならない`, overlap, 0);
     check(`図：${press}・${support}・${shape}・b=${b}・e=${e}・P=${push} で枠に収まる`, off, 0);
   }
@@ -586,17 +587,30 @@ for (const c of EXP.bolt) {
   for (const press of ['point', 'roller']) check(`ピンでは押す力・圧着圧力が空でも計算できる（${press}）`, !W.analyze({ ...pushInput(c, ''), press, p: '', support: 'pin' }).error, true);
   {
     const at = (o, push) => W.analyze({ ...W.EXAMPLE, mount: 'bolt', press: 'point', push, pushUnit: 'N', ...o });
-    check('圧力：36 N を 12 × 30 mm に掛けると 100 kPa（3M の推奨。36 / 360 = 0.1 MPa）', at({}, 36).pressure, 100, 1e-12);
-    check('圧力：100 kPa ちょうどなら注意なし', at({}, 36).pressRec, null);
-    check('圧力：足りないと、100 kPa に要る力 36 N を出す', at({}, 35).pressRec.force, 36, 1e-12);
-    check('圧力：ローラーは入れた圧力で見る', [at({ press: 'roller', p: 99 }).pressRec !== null, at({ press: 'roller', p: 100 }).pressRec !== null].join(), 'true,false');
+    const req = EXP.point[0].Preq;
+    check('圧力：板を曲げる力（scipy）＋ 36 N を 12 × 30 mm に掛けると 100 kPa（36 / 360 = 0.1 MPa）', at({}, 36 + req).pressure, 100, 1e-9);
+    check('圧力：95 kPa の手前と先で注意が切り替わる', [at({}, 34.1 + req).pressRec !== null, at({}, 34.3 + req).pressRec !== null].join(), 'true,false');
+    check('圧力：足りないと、板を曲げる力 + 36 N を出す', at({}, 10).pressRec.force, 36 + req, 1e-9);
+    check('圧力：出した力で押すと注意が消える', at({}, at({}, 10).pressRec.force).pressRec, null);
+    const stiff = { L: 60, A: { ...W.EXAMPLE.A, t: 5 }, B: { ...W.EXAMPLE.B, t: 5 } };
+    const need5 = 0.5 * Math.max(...[48, 60].map(x => 4 * (x / 60) ** 2 / (W.pointDefl(x, 54) / (2400 * 30 * 125 / 12 / (1 - 0.37 ** 2)))));
+    check('圧力：厚い板では 36 N 押しても足りない（板を曲げる分を引く）', at(stiff, 36).pressure, (36 - need5) / 360 * 1000, 1e-9);
+    truthy('圧力：厚い板の 36 N には注意を出す', at(stiff, 36).pressRec);
+    check('圧力：ローラーも板を曲げる分を引き、出した圧力で押すと注意が消える', (r => [r.pressRec !== null, at({ press: 'roller', p: r.pressRec.kPa }).pressRec].join())(at({ press: 'roller', p: 50 })), 'true,');
+    check('圧力：隙間が閉じないときは圧力の注意を重ねない', [at({}, 0.01).level, at({}, 0.01).pressRec].join(), 'gap,');
     check('圧力：平板・ピンでは見ない', [at({ press: 'platen' }).pressRec, at({ support: 'pin' }, 1).pressRec].join(), ',');
     const pinned = at({ support: 'pin' }, 40);
     const xc = 144, want = 4 * 0.5 * (xc / 300) ** 2;
     check('中ほどの下がり：ピンは放物線と弦の差の最大 = δ·(x_c/L)²', pinned.pressSag, want, 1e-3);
     check('中ほどの下がり：平板で挟むときは押している間の下がりは 0', at({ press: 'platen' }).pressSag, 0);
     const rr = at({}, 40);
-    check('中ほどの下がり：離したあとは u の最小（帯の外）', rr.freeSag, -Math.min(...rr.dist.filter(d => !d.tape).map(d => d.u)), 1e-12);
+    const grid = (n, f) => Math.max(...Array.from({ length: n + 1 }, (_, i) => f(i / n)));
+    const EA = 2400 * 30 * 8 / 12 / (1 - 0.37 ** 2);
+    check('中ほどの下がり：固定で押している間 = P_要（scipy）のたわみ − 元の隙間 の最大', rr.pressSag, grid(1e5, s => { const x = 150 * s; return x > 144 ? 0 : req * x * x * (432 - x) / 6 / EA - 2 * s * s; }), 1e-4);
+    const u0 = EXP.bolt[0], i1 = u0.x.findIndex(x => Math.abs(x - u0.x1 / 2) < 1e-6), i2 = u0.x.findIndex(x => Math.abs(x - u0.x1 * 0.75) < 1e-6);
+    const [xa, ya, xb, yb] = [u0.x[i1], u0.u[i1], u0.x[i2], u0.u[i2]], c3 = (yb / xb ** 2 - ya / xa ** 2) / (xb - xa), c2 = ya / xa ** 2 - c3 * xa;
+    check('中ほどの下がり：離したあと = scipy の 2 点を通る 3 次式（固定なので x² と x³）の最小', W.analyze(boltInput(u0)).freeSag, grid(1e5, s => { const x = u0.x1 * s; return -(c2 * x * x + c3 * x ** 3); }), 1e-4);
+    truthy('中ほどの下がり：帯が全長でも見落とさない', W.analyze({ ...W.EXAMPLE, mount: 'bolt', tape: 'GT7102', b: 150, A: { ...W.EXAMPLE.A, d: 0.8 }, B: { ...W.EXAMPLE.B, d: 0.6 } }).pressSag > 0.2);
   }
   const roll = W.analyze(boltInput(EXP.bolt[0]));
   check('ローラーでは要る力を出さない', roll.Preq, null);
@@ -656,6 +670,9 @@ for (const c of EXP.bolt) {
   const refs = W.analyze({ ...base, mount: 'bolt' });
   check('参考の行：応力だけの超過は ✕ にしない', [refs.center.ok, refs.center.hard].join(), 'false,false');
   check('参考の行：剥離まで超えたら ✕', W.analyze({ ...base, mount: 'bolt', sf: 1000 }).center.hard, true);
+  const gs = W.analyze({ ...base, p: 0.01 }).same;
+  check('参考の行：超えたのが隙間なら、印も倍率も隙間のもの', [gs.ok, gs.hard, gs.by, gs.ratio > 1].join(), 'false,true,gap,true');
+  check('参考の行：全長の「中央に隙間」も剥離の力を見る', W.analyze({ ...base, sf: 30 }).center.by, 'peel');
   check('参考の行：同じ向きも剥離の力を見る', W.analyze({ ...base, sf: 1000 }).same.hard, true);
   const small = W.analyze({ ...base, A: { ...base.A, d: 0.03 }, B: { ...base.B, d: 0.02 } });
   check('反りが小さければ ○ 貼れます', small.level, 'ok');
